@@ -151,4 +151,4 @@ Answer hooks 最多分配 256 个固定 positions；request hashes 冲突时使�
 
 `tmag uninstall` 会打印准确的移除步骤。
 
-<!-- Translation source: Architecture-and-Contracts.md @ bf57986fe85b97e2b4c432fcd853fdbffb0f63c4 -->
+<!-- Translation source: Architecture-and-Contracts.md @ 4b017169218a2a4e4b77c634fc32ba6458071273 -->
