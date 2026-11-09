@@ -1,0 +1,221 @@
+# CLI Reference
+
+Agent hooks find the plugin's binary on their own, and so do agents with the
+`tmag-peers` skill. To use `tmag` from a shell or a script, put the plugin's
+`bin` directory on your `PATH`, or install the released binary separately with
+`mise use -g github:ChrAlpha/tmux-agent-experience` or an archive from
+[Releases](https://github.com/ChrAlpha/tmux-agent-experience/releases).
+
+## Use
+
+```console
+$ tmag list
+TARGET     PANE  AGENT   STATE                FOR  ID        CWD
+work:1.0   %3    claude  blocked (permission) 12s  1787a44e  ~/src/api
+work:2.0   %7    codex   idle                 4m   01a19fda  ~/src/web
+work:3.0   %9    codex   unknown              -    -         ~/src/web
+-          -     claude  working (background) 2m   5c2e90b1  ~/src/api
+
+$ tmag send 01a19fda --wait "Review the diff in HEAD and list risky changes"
+01a19fda idle
+$ tmag read 01a19fda --last    # the reply that ended its turn
+
+$ tmag interrupt 01a1          # stop the running turn
+$ tmag request 1787 3f9c2a01b6d4             # what an open request asks
+$ tmag answer 1787 3f9c2a01b6d4 allow        # or: deny --message "not now"
+$ tmag read %3 --lines 40      # recent pane output
+$ tmag wait 1787 --for idle    # block until the session is idle
+$ tmag watch                   # JSON lines: a snapshot, then every change
+```
+
+Each row is a pane running an agent, followed by sessions no pane shows,
+such as a Claude Code background session. A target is a pane id `%N` on the
+current tmux server, `SERVER:%N` with a socket name (as for `tmux -L`) or
+path, or a session id or a unique prefix of at least 4 characters.
+
+## States
+
+A session's state comes from its agent's hooks alone, wherever the session
+runs:
+
+| State | Meaning |
+| --- | --- |
+| `working` | A turn is running. Kind `background` means the main agent's turn ended while subagents or background tasks still run. |
+| `blocked` | The session waits for you. Kind `permission` (tool or network approval) or `question`. It stays blocked until every open prompt, from the agent or any of its subagents, is answered. A prompt closes once no call of the tool it asked about is still running in the agent that asked, once that agent's calls settle or the agent stops, or when the main agent's turn ends; a prompt of a subagent still running outlives that turn. A prompt known only from Claude's delayed permission notification, such as a sandboxed command's network request, names neither, and the next finished tool closes it. |
+| `idle` | Waiting for the next prompt. Kind `error` after a failed turn. |
+| `unknown` | Reported by nothing yet. A pane shows `unknown` while its agent has not reported (startup, trust dialogs, plugin not installed) or tmag has no proof of the session it shows. |
+
+A session ends with its agent's `SessionEnd`, or when the process it runs in
+exits without one. Optional `last_hook_at` records accepted hook contact in JSON
+and `inspect`, independently of the state's `since`. A contact-only update is a
+complete session event with unchanged `since`; contact time never establishes
+state freshness, control authority or eligibility for cleanup. Records without
+this optional timestamp remain readable in the supported state layout.
+
+## Sessions and panes
+
+A session and the panes that show it are separate. A Claude Code session
+runs in its terminal's own process, and so does Codex started with
+`--no-daemon`; by default Codex runs every thread in a shared daemon, and
+Claude Code runs background sessions under its supervisor. Their hooks then
+come from a process no terminal owns, with an environment that names no pane,
+so `tmag` never trusts `$TMUX_PANE`. A pane shows a session only on evidence:
+
+| Evidence | Proof |
+| --- | --- |
+| `process` | The session's hooks descend from the pane's own agent process. Claude Code, and Codex run with `--no-daemon`. |
+| `title-id` | Codex: the pane's terminal title shows the thread id. |
+
+The attachment holds while the same agent process (pid and start time) runs
+in the pane and, for Codex, while its title shows the session. A Codex pane
+that shows one of the session's subagents stays attached with view
+`subagent`. Bells, `prefix + A`, the pane border and `send` act only on
+attached panes; tmux's displays cannot show doubt, so a guess is never shown
+as a fact. Thread names prove nothing: they come from prompts and repeat.
+
+For Codex in its shared daemon, turn on the `thread-id` title item once: run
+`/title` in Codex and select `thread-id`. Codex saves the choice in its own
+configuration. Until then, Codex sessions are listed with their state, and
+Codex panes show `unknown`. The equivalent setting, for people who edit by
+hand:
+
+```toml
+[tui]
+terminal_title = ["activity", "thread-name", "project-name", "thread-id"]
+```
+
+A pane that runs `claude attach` shows a background session tmag cannot
+prove, and so shows `unknown`; the session is listed on its own row.
+
+## Control
+
+tmag carries a few verbs to a session, the same for every agent: `send` a
+prompt, `interrupt` a turn, `answer` a request. Each has one gate, and which
+channel carries it is tmag's business, chosen for the session's agent and
+runtime:
+
+| Session | `send` | `interrupt` | `answer` |
+| --- | --- | --- | --- |
+| Claude Code, terminal | pane | pane | hook |
+| Claude Code, background | — | — | hook |
+| Codex, daemon (`runtime: service`) | service | service | service |
+| Codex, `--no-daemon` | pane | pane | — |
+
+A session's `capabilities` list the verbs some channel carries to it; a verb
+nothing carries is refused with `unsupported`. Every delivery reports its
+channel as `via`, in its output and its event.
+
+## Reading a reply
+
+`tmag read ID --last` prints the reply that ended a session's last turn,
+read from the agent's transcript at the moment of the call: the text of
+Claude Code's last assistant message, or Codex's `last_agent_message` of the
+turn's end. tmag keeps nothing of it. It reads only an idle session (`busy`
+otherwise), and only the turn the session's hooks reported, waiting a few
+seconds for the agent to write that turn's end; a turn that ended without a
+reply, or a transcript that does not catch up, is the error `no_reply`. It
+needs no pane, so it reads sessions in the Codex daemon and Claude Code's
+background sessions too. `--json` adds the session and the `turn`. Without
+`--last`, `read` prints the pane's recent text.
+
+## Sending
+
+`tmag send` delivers a prompt to an idle session through the one pane that
+shows it, by `process` or `title-id`, when that pane's agent holds its
+terminal and shows the main agent. Right before typing it re-checks all of
+that under the pane's lock and then the session's. A busy session is refused
+rather than queued, so a turn's id always belongs to the prompt that started
+it; a suspended or backgrounded agent is refused, so a prompt never reaches
+the shell that took the terminal over; a Codex pane showing a subagent, which
+takes no input, is refused. A session shown by several panes needs a pane
+target.
+
+Delivery is a bracketed paste followed by Enter. Control characters are
+removed first, so relayed text cannot end the paste early or press keys. A
+draft left in the agent's composer is joined to the prompt: neither agent has
+a key that clears a draft without side effects, so tmag does not try.
+
+Hooks update a session under the same session lock, so the turn a prompt
+starts is always logged after its `Send` event. Further sends are refused
+until the agent's own hook confirms the turn by starting it, including after
+typing reported an error, since the prompt may have arrived all the same.
+`send --wait` waits until that turn ends or blocks on a request, and reports
+which; input that starts no turn, such as a slash command, releases the
+session after 15 seconds, and `send --wait` then reports `"started": false`.
+
+`wait` and `send --wait` end with error code `ended` when the session ends.
+
+## Through the Codex daemon
+
+A thread in Codex's daemon takes prompts and interrupts through the daemon's
+control socket (`$CODEX_HOME/app-server-control/app-server-control.sock`),
+whether or not a pane shows it; its terminals show the turn as if typed.
+tmag connects for one command and leaves. It acts only when the socket's
+process is the one the thread's hooks run in, or an ancestor of it, and asks
+the daemon first whether the thread is idle (for `send`) or running (for
+`interrupt`). The daemon steers a running turn instead of refusing a prompt,
+so tmag's own idle gate stays: a prompt typed in a terminal at the same
+moment can still be merged into the same turn. The `Send` or `Halt` event is
+logged before the daemon is asked, since the daemon runs the turn's hooks
+before it answers. The first client to connect to a fresh daemon may be
+recorded as the originator of its later threads; tmag connects only to a
+daemon that already runs the thread.
+
+## Answering
+
+While a session is blocked, each prompt it waits on is a request in its
+`requests`, with an `id`, a `kind` (`permission`, `question` or `plan`), the
+`tool` asked about and, for a subagent's prompt, its `agent`. `tmag request`
+shows what a request asks, the tool and its input, relayed from where the
+agent holds them and never stored. `tmag answer TARGET REQUEST allow|deny`
+decides it; `--message` goes to the agent with a deny, and a question is
+answered with `--answers '{"question text":"chosen label"}'`.
+
+For Claude Code the plugin's `PermissionRequest` hook is `tmag answer-hook`:
+it reports the prompt like every hook, then waits for `tmag answer` while
+Claude's own dialog is on screen. Whoever answers first decides, in the
+terminal or through tmag; when the dialog is answered in the terminal, the
+hook leaves. It waits in background sessions too, so their prompts can be
+answered with no terminal at all. On any failure, or after 590 seconds, it
+leaves without a word and the dialog alone decides. With `@tmag-answer`
+`off` it does not wait; `answer` is then refused with `unsupported`, for
+every agent.
+
+For a thread in Codex's daemon, `answer` joins the thread through the
+daemon's control socket, under the same proof as `send`. The daemon replays
+the approvals still waiting, each naming the tool call it is about, and tmag
+answers the one for the request's call (a command approval for `Bash` and
+`write_stdin`, a file change for `apply_patch`), then leaves once the daemon
+reports it resolved. Codex's `PermissionRequest` hook does not name the call,
+so a request is about the one call of its tool the agent was running when it
+asked; when the agent ran several, any of them may be asking, and the request
+is answered only in the agent (`ambiguous`). Approvals of other tools, such
+as MCP tools, are answered only in the agent (`unsupported`). Codex shows its dialog only
+after its hooks have run, so no hook waits there. A Codex decision carries no
+message, and a Codex session run with `--no-daemon` can be answered only in
+the agent.
+
+`answer` checks under the session's lock that the request is still open.
+Through the hook it logs `Answer` once the hook has taken the decision, and
+the request closes with it: the event reports the session, working on if
+the prompt was its last. Through the daemon it logs `Answer` before the
+daemon is told, still blocked, and the request closes when Codex reports
+what followed (the call, or the agent moving on); Codex 0.166 takes
+`decline` although its approvals do not list it. Of two answers to one
+request at once, one is delivered and the other refused with `changed`. A
+request answered in the
+terminal a moment before may still take one that the agent then ignores;
+what the agent did shows in the events that follow. A sandboxed command's
+network request reaches no hook, and can be answered only in the agent.
+
+## Interrupting
+
+`tmag interrupt` stops a session's running turn, or declines the prompt it is
+blocked on, which ends the turn too. Through a pane it presses Escape once,
+under the same gate as `send` except for the state: the main agent must be
+working or blocked, and an idle session is refused with `idle`. Escape twice
+on an empty composer opens a menu in both agents, so after an interrupt
+another is refused until the agent reports again, or for 90 seconds. Codex
+then reports `Interrupt` and the session is idle. Claude Code reports
+nothing, not even its idle notification, so tmag records what it delivered:
+the `Halt` event reports the session idle, its prompts declined.

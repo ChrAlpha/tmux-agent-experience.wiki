@@ -1,0 +1,38 @@
+# Troubleshooting
+
+Start with `tmag doctor`. The installation skill includes a
+[triage table](https://github.com/ChrAlpha/tmux-agent-experience/blob/main/SKILL.md#triage) for installation,
+plugin approval and pane attachment problems.
+
+## Diagnostics
+
+New `hook.log` entries contain timestamp, source and a fixed failure category,
+never command output or hook input. A serialized append/rotation keeps the log at
+256 KiB; older raw entries survive only until rotation and doctor redacts them.
+`tmag doctor` uses one two-second diagnostic budget, bounded host output and
+owned helper cleanup. It reports the first current metadata fault and location,
+last hook contact from at most 32 directory entries, recent metadata-only hook
+failures and existing event-log validation. Incomplete probes remain unknown;
+historical failures alone do not establish current failure. Log validation keeps
+its existing recovery behavior; doctor does not certify a forensic history.
+
+
+## Known limitations
+
+- Before an agent's first hook (startup, folder-trust dialogs) it shows as
+  `unknown`.
+- Claude Code does not report a turn interrupted with Esc, and may not send its
+  idle notification afterwards either: a session interrupted in its terminal
+  shows `working` until its next prompt. One interrupted with `tmag interrupt`
+  is idle at once.
+- The Codex title items are not a stable interface. tmag reads the
+  `thread-id` item of Codex 0.166: the thread id's first 29 characters and
+  `...`, in any position. If a Codex release changes it, Codex panes stop
+  showing their sessions; `tmag doctor` then warns while Codex sessions run in
+  the daemon and no Codex pane shows one.
+- A Codex thread exists before its first prompt, but its hooks start with that
+  prompt: until then the pane shows `unknown`.
+- Codex reports a daemon thread's end about a minute after its last terminal
+  closes, when the daemon unloads it.
+- A pane running `claude attach` cannot be proven to show its background
+  session (see [Sessions and panes](CLI-Reference#sessions-and-panes)).

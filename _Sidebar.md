@@ -1,0 +1,10 @@
+[Home](Home)
+
+- [Installation & Updates](Installation-and-Updates)
+- [tmux Integration](tmux-Integration)
+- [Agent Collaboration](Agent-Collaboration)
+- [CLI Reference](CLI-Reference)
+- [HTTP API](HTTP-API)
+- [Notifications](Notifications)
+- [Troubleshooting](Troubleshooting)
+- [Architecture & Contracts](Architecture-and-Contracts)
