@@ -109,9 +109,11 @@ Sequence numbers 在 state directory 生命周期内持续递增，初始值取�
 
 在 tmux 内，相同状态也以只读 pane options 提供，供 formats 及不运行 tmag 的脚本使用：每个已关联 pane 上的 `@tmag_agent`、`@tmag_session`、`@tmag_state`、`@tmag_kind`、`@tmag_since`（Unix seconds），以及写入时 pane 的命令 `@tmag_cmd`。例如：`tmux list-panes -a -F '#{pane_id} #{@tmag_agent} #{@tmag_state}'`。
 
-Exit codes：`0` 成功、`1` 错误、`2` usage error、`3` 被 safety gate 拒绝、`4` 超时。使用 `--json` 时，错误也输出为 `{"schema":"tmag/v1","error":{"code":…,"message":…}}`。错误码包括 `usage`、`not_found`、`ambiguous`、`refused:unbound`、`refused:busy`、`refused:background`、`refused:subagent`、`refused:changed`、`refused:idle`、`refused:unsupported`、`refused:self`、`refused:agent`、`ended`、`no_reply`、`history_unavailable`、`integrity_loss`、`timeout` 和 `error`。
+Exit codes：`0` 成功、`1` 错误、`2` usage error、`3` 被 safety gate 拒绝、`4` 超时。使用 `--json` 时，错误也输出为 `{"schema":"tmag/v1","error":{"code":…,"message":…}}`。错误码包括 `usage`、`not_found`、`ambiguous`、`refused:unbound`、`refused:busy`、`refused:background`、`refused:subagent`、`refused:changed`、`refused:idle`、`refused:unsupported`、`refused:self`、`refused:agent`、`ended`、`no_reply`、`history_unavailable`、`integrity_loss`、`limit_exceeded`、`records_unavailable`、`attachment_unavailable`、`timeout` 和 `error`。
 
-完整 session 视图遇到第一个不可读、损坏、不安全或过大的记录时，以 `records_unavailable` 失败。Reconciliation 保留不确定的资源和待补 event markers，并返回错误，不会将其当作不存在。全局 reconciliation 继续前，需修复所报告的元数据。这是明确拒绝，不是部分清单，也不意味着已检查所有其他记录。
+每次 session 变更在发布前，都会整体检查其所有记录与 event：编码后的 session record 至多 4 MiB，event line（含换行）至多 64 MiB；超限时返回 `limit_exceeded`，session 和日志保持原状。控制命令在输入文本、按键或向 agent 递交之前完成检查。Hook 遇到超限时不输出内容，仅在 `hook.log` 记录 `limit_exceeded`。递交后的故障另行报告为已递交但未记入日志，不会声称已撤销操作。
+
+完整 session 视图遇到第一个不可读、损坏、不安全或过大（超过 4 MiB）的记录时，以 `records_unavailable` 失败；旧版 tmag 留下的未完成变更若在补全时超过上述限制，也会如此。Reconciliation 保留不确定的资源和待补 event markers，并返回错误，不会将其当作不存在。Pane 的 `@tmag_` options 若标记了无法读取的 attachment 变更，则返回 `attachment_unavailable`，保留原 options。全局 reconciliation 继续前，需修复所报告的元数据。这是明确拒绝，不是部分清单，也不意味着已检查所有其他记录。
 
 ## 文件与运行占用
 
@@ -122,7 +124,7 @@ Exit codes：`0` 成功、`1` 错误、`2` usage error、`3` 被 safety gate 拒
 | Pane 状态 | `@tmag_*` pane options，随 pane 消失。 | `tmag uninstall --purge`。 |
 | `tmag serve` | 你保持打开的 tmux window，运行时还有 `@tmag_api_addr`。 | 关闭 window。 |
 | Owner credentials | `$XDG_STATE_HOME/tmag/auth/` 或 `TMAG_AUTH_DIR`，仅元数据及验证 digest。 | `tmag auth revoke` 或 `tmag uninstall --purge`。 |
-| Sessions 及 event log | `$XDG_STATE_HOME/tmag/<realm>/`，默认 `~/.local/state/tmag/<realm>/`。每个 live session 一个小文件，最多两个 8 MB 的 event files；answer hooks 等待时，sockets 位于 `req/`。Realm 标识 tmag 可见的 process table，按 container 或机器及 boot 区分，使共享 home 的 containers 保持 sessions 独立。 | `tmag uninstall --purge`；普通 reconciliation 保留其他 realms 及 legacy state trees。 |
+| Sessions 及 event log | `$XDG_STATE_HOME/tmag/<realm>/`，默认 `~/.local/state/tmag/<realm>/`。每个 live session 一个至多 4 MiB 的文件；event log 包含当前文件和一个轮转文件，轮转阈值为 8 MiB，每行至多 64 MiB；answer hooks 等待时，sockets 位于 `req/`。Realm 标识 tmag 可见的 process table，按 container 或机器及 boot 区分，使共享 home 的 containers 保持 sessions 独立。 | `tmag uninstall --purge`；普通 reconciliation 保留其他 realms 及 legacy state trees。 |
 | Coordination | `<state dir>/coord/`：一个 format marker、一个永久 namespace gate、各最多 256 个 pane/session/request-position locks，以及一个 allocation lock。 | `tmag uninstall --purge` 删除 state directory。 |
 | Answer endpoints | `<state dir>/req/`：各最多 256 个 `sock-XX`、仅含身份的 `meta-XX`、固定 `temp-XX` positions。 | 旧 listener 关闭后安全复用。 |
 | Session 发布临时文件 | `<state dir>/sessions/<agent>/.tmag-tmp-s-XX`：每个 agent 最多 256 个固定 positions，与其 session stripes 共用。 | 下一个使用该 position 的发布操作复用。 |
