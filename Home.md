@@ -1,9 +1,13 @@
+<div align="right"><strong>🇬🇧English</strong> | <strong><a href="https://github.com/ChrAlpha/tmux-agent-experience/wiki/Home-zh-CN">🇨🇳中文</a></strong></div>
+
 # tmux-agent-experience
 
 A tmux plugin that knows what your coding agents are doing.
 
-Use Claude Code and Codex in your usual panes. tmag adds state, alerts,
-quick navigation and agent collaboration through tmux.
+Keep Claude Code and Codex in your usual panes. See who is working, waiting
+or done—and let agents discover each other, send work and read replies. A thin
+layer over the tmux workflow you already use, leaving agents to work out how
+to collaborate.
 
 ## Start here
 

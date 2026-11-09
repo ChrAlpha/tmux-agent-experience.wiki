@@ -1,0 +1,141 @@
+<div align="right"><strong><a href="https://github.com/ChrAlpha/tmux-agent-experience/wiki/CLI-Reference">🇬🇧English</a></strong> | <strong>🇨🇳中文</strong></div>
+
+# CLI 参考
+
+Agent hooks 和装有 `tmag-peers` skill 的 agents 会自行找到插件的 binary。在 shell 或脚本中使用 `tmag` 时，将插件的 `bin` 目录加入 `PATH`；也可通过 `mise use -g github:ChrAlpha/tmux-agent-experience` 或 [Releases](https://github.com/ChrAlpha/tmux-agent-experience/releases) 中的 archive 单独安装已发布 binary。
+
+## 使用
+
+```console
+$ tmag list
+TARGET     PANE  AGENT   STATE                FOR  ID        CWD
+work:1.0   %3    claude  blocked (permission) 12s  1787a44e  ~/src/api
+work:2.0   %7    codex   idle                 4m   01a19fda  ~/src/web
+work:3.0   %9    codex   unknown              -    -         ~/src/web
+-          -     claude  working (background) 2m   5c2e90b1  ~/src/api
+
+$ tmag send 01a19fda --wait "Review the diff in HEAD and list risky changes"
+01a19fda idle
+$ tmag read 01a19fda --last    # the reply that ended its turn
+
+$ tmag interrupt 01a1          # stop the running turn
+$ tmag request 1787 3f9c2a01b6d4             # what an open request asks
+$ tmag answer 1787 3f9c2a01b6d4 allow        # or: deny --message "not now"
+$ tmag read %3 --lines 40      # recent pane output
+$ tmag wait 1787 --for idle    # block until the session is idle
+$ tmag watch                   # JSON lines: a snapshot, then every change
+```
+
+每行对应一个运行 agent 的 pane，其后列出没有 pane 显示的 sessions，例如 Claude Code 后台 session。Target 可以是当前 tmux server 的 pane id `%N`、带 socket 名称（与 `tmux -L` 相同）或路径的 `SERVER:%N`，也可以是 session id，或至少 4 个字符的唯一前缀。
+
+## 状态
+
+无论 session 在哪里运行，其状态都只由 agent hooks 上报：
+
+| 状态 | 含义 |
+| --- | --- |
+| `working` | 一个 turn 正在运行。Kind 为 `background` 表示 main agent 的 turn 已结束，但 subagents 或后台任务仍在运行。 |
+| `blocked` | Session 等待你回应。Kind 为 `permission`（tool 或网络批准）或 `question`。Agent 及其 subagents 的所有未决请求都回应后，才会离开 blocked。请求会在以下情况关闭：发起请求的 agent 已没有该 tool 的调用在运行；该 agent 的调用全部结束或 agent 停止；main agent 的 turn 结束。仍在运行的 subagent 发起的请求可超出 main turn 的生命周期。仅通过 Claude 延迟 permission 通知获知的请求（例如 sandboxed command 的网络请求）既不标识具体调用，也不标识发起的 subagent，由下一次 tool 完成来关闭。 |
+| `idle` | 等待下一个 prompt。Turn 失败后 kind 为 `error`。 |
+| `unknown` | 尚无状态上报。Agent 尚未上报（启动、信任对话框、插件未安装），或 tmag 无法证明 pane 对应的 session 时，该 pane 显示 `unknown`。 |
+
+Session 在 agent 上报 `SessionEnd` 时结束；若承载它的进程未上报就退出，也视为结束。可选的 `last_hook_at` 在 JSON 和 `inspect` 中记录已接受的 hook 联系时间，独立于状态的 `since`。
+
+仅更新时间的联系仍发布完整 session event，但保持 `since` 不变。联系时间不能证明状态仍有效，也不授予控制权限或清理资格。在受支持的 state layout 中，缺少该可选时间戳的记录仍可读取。
+
+## Session 与 pane
+
+Session 与显示它的 panes 是分开的。Claude Code session 和通过 `--no-daemon` 启动的 Codex 运行在终端自己的 agent 进程中；默认 Codex 在共享 daemon 中运行所有 threads，Claude Code 则通过 supervisor 运行后台 sessions。
+
+后两者的 hooks 来自不属于任何终端的进程，其环境也无法指明当前 pane，因此 `tmag` 从不信任 `$TMUX_PANE`。Pane 只有在具备以下证据时才关联 session：
+
+| Evidence | 证明方式 |
+| --- | --- |
+| `process` | Session hooks 是 pane 内 agent 进程的后代。适用于 Claude Code 和 `--no-daemon` 模式的 Codex。 |
+| `title-id` | Codex pane 的 terminal title 显示了 thread id。 |
+
+关联仅在同一个 agent 进程（pid 和启动时间均相同）继续运行于 pane 时有效；对于 Codex，还要求 title 继续显示该 session。Codex pane 显示该 session 的 subagent 时，关联仍保留，view 为 `subagent`。
+
+Bell、`prefix + A`、pane 边框和 `send` 只作用于已关联 panes。tmux 展示无法表达不确定性，因此不会把猜测当作事实。Thread names 来自 prompts，可能重复，不能作为证据。
+
+对于共享 daemon 中的 Codex，需启用一次 `thread-id` title item：在 Codex 中运行 `/title`，选择 `thread-id`，Codex 自己会保存配置。此前 sessions 仍会列出状态，但 Codex panes 显示 `unknown`。手动编辑时，等效配置为：
+
+```toml
+[tui]
+terminal_title = ["activity", "thread-name", "project-name", "thread-id"]
+```
+
+运行 `claude attach` 的 pane 显示后台 session，但 tmag 无法证明关联，因此 pane 显示 `unknown`，session 则单独列出。
+
+## 控制
+
+tmag 为所有 agents 提供相同的控制命令：`send` 发送 prompt、`interrupt` 中断 turn、`answer` 回应请求。每种操作都有相应的 gate，tmag 按 agent 和 runtime 选择投递渠道：
+
+| Session | `send` | `interrupt` | `answer` |
+| --- | --- | --- | --- |
+| Claude Code, terminal | pane | pane | hook |
+| Claude Code, background | — | — | hook |
+| Codex, daemon (`runtime: service`) | service | service | service |
+| Codex, `--no-daemon` | pane | pane | — |
+
+Session 的 `capabilities` 列出存在可用投递渠道的操作。没有渠道可用时，以 `unsupported` 拒绝。每次投递的输出和 event 都通过 `via` 报告所用渠道。
+
+## 读取回复
+
+`tmag read ID --last` 从 agent 的 transcript 中即时读取并打印该 session 最近一个 turn 结束时的回复：Claude Code 最后一条 assistant message 的文本，或 Codex turn 结束时的 `last_agent_message`。tmag 不保存这些内容。
+
+它只读取 idle session，否则返回 `busy`；只读取 hooks 上报的那个 turn，并会等待几秒，让 agent 写入 turn 结束记录。Turn 结束但没有回复，或 transcript 未及时更新时，返回 `no_reply`。
+
+此操作不需要 pane，因此同样适用于 Codex daemon 和 Claude Code 后台 sessions。`--json` 会附带 session 和 `turn`。不带 `--last` 时，`read` 打印 pane 的近期文本。
+
+## 发送 prompt
+
+`tmag send` 可通过唯一显示目标 session 的 pane 向 idle session 投递 prompt，要求 pane 具备 `process` 或 `title-id` 证据，其中的 agent 占有终端前台，并显示 main agent。输入之前，会先持有 pane lock，再持有 session lock，重新检查所有条件。
+
+忙碌 session 会被拒绝，不排队，因此 turn id 始终对应启动它的 prompt。挂起或处于后台的 agent 会被拒绝，避免 prompt 进入接管终端的 shell。显示不接收输入的 Codex subagent 的 pane 也会被拒绝。多个 panes 显示同一 session 时，需指定 pane target。
+
+投递使用 bracketed paste，再按 Enter。内容中的控制字符会先被移除，防止转发文本提前结束 paste 或触发按键。Agent 输入框中的现有草稿会与 prompt 拼接：两种 agent 都没有无副作用清空草稿的按键，因此 tmag 保留草稿。
+
+Hooks 也在相同的 session lock 下更新 session，因此 prompt 启动的 turn 总是在对应 `Send` event 之后记录。Agent 自身的 hook 确认 turn 开始前，后续发送都会被拒绝；即使输入操作报错也一样，因为 prompt 可能实际已送达。
+
+`send --wait` 等待该 turn 结束或阻塞于请求，并报告结果。不启动 turn 的输入（例如 slash command）会在 15 秒后释放 session，此时 `send --wait` 返回 `"started": false`。
+
+Session 结束时，`wait` 和 `send --wait` 以错误码 `ended` 退出。
+
+## 通过 Codex daemon
+
+Codex daemon 中的 thread 通过 daemon 的 control socket（`$CODEX_HOME/app-server-control/app-server-control.sock`）接收 prompts 和中断，无论是否有 pane 显示该 thread；终端中看到的 turn 与直接输入时一致。tmag 只为单次命令连接，随后断开。
+
+仅当 socket 对应的进程是运行该 thread hooks 的进程或其祖先进程时，tmag 才会操作。发送前还会询问 daemon：`send` 要求 thread idle，`interrupt` 要求 thread 正在运行。
+
+Daemon 会将发给运行中 turn 的 prompt 作为 steering，而不是拒绝，因此 tmag 自身仍保留 idle gate：终端中同时输入的 prompt 仍可能合并进同一个 turn。由于 daemon 在响应前就运行 turn hooks，tmag 会先记录 `Send` 或 `Halt` event，再向 daemon 发出请求。
+
+第一个连接新 daemon 的客户端可能被记录为之后 threads 的 originator，因此 tmag 只连接已经运行目标 thread 的 daemon。
+
+## 回应请求
+
+Session 处于 blocked 时，每个未决请求都列在 `requests` 中，包含 `id`、`kind`（`permission`、`question` 或 `plan`）、相关 `tool`，以及 subagent 请求对应的 `agent`。
+
+`tmag request` 从 agent 持有请求的地方转发请求内容、tool 及输入，仅用于展示，不存储。用 `tmag answer TARGET REQUEST allow|deny` 作决定；拒绝时，`--message` 会将说明传给 agent。问题通过 `--answers '{"question text":"chosen label"}'` 回答。
+
+Claude Code 插件的 `PermissionRequest` hook 为 `tmag answer-hook`：它先像普通 hook 一样上报请求，然后等待 `tmag answer`，与此同时 Claude 自己的对话框仍在屏幕上。终端和 tmag 谁先回应，就采用谁的决定；终端已回应时，hook 退出。
+
+后台 sessions 同样会等待，因此无需终端也能回应。发生任何失败，或等待达到 590 秒时，hook 会静默退出，保留 agent 自己的对话框处理决定。`@tmag-answer` 为 `off` 时不等待；所有 agents 的 `answer` 都会返回 `unsupported`。
+
+对于 Codex daemon 中的 thread，`answer` 在与 `send` 相同的身份验证条件下，通过 control socket 接入。Daemon 重放仍在等待的 approvals，每个 approval 标识对应的 tool call。tmag 回应与该 request 的调用相匹配的 approval（`Bash`、`write_stdin` 对应 command approval，`apply_patch` 对应 file change），待 daemon 确认解决后断开。
+
+Codex 的 `PermissionRequest` hook 不标识具体 call，因此 tmag 将请求关联到 agent 当时正在运行的该 tool 的唯一调用。如果有多个并发调用，则其中任一个都可能在请求批准，只能在 agent 内回应（`ambiguous`）。其他 tools（例如 MCP tools）的 approvals 也只能在 agent 内回应（`unsupported`）。
+
+Codex 在 hooks 结束后才显示对话框，因此没有 hook 在那里等待。Codex 的决定不携带 message；以 `--no-daemon` 运行的 Codex session 只能在 agent 内回应。
+
+`answer` 在 session lock 下检查 request 是否仍打开。通过 hook 回应时，hook 接受决定后才记录 `Answer`，同时关闭 request；event 报告更新后的 session，若它是最后一个请求，session 会继续工作。通过 daemon 时，先记录 `Answer` 再发送决定，此时 session 仍为 blocked；等 Codex 上报后续行为（tool call 或 agent 继续执行）后才关闭 request。Codex 0.166 接受 `decline`，尽管其 approvals 未列出该选项。
+
+同时回应同一 request 时，一个会送达，另一个以 `changed` 拒绝。刚在终端中回应的 request 仍可能接受一个随后被 agent 忽略的决定；实际行为以接下来的 events 为准。Sandboxed command 的网络请求不会触发 hook，只能在 agent 内回应。
+
+## 中断
+
+`tmag interrupt` 中断 session 正在运行的 turn，或拒绝其正在等待的请求，从而结束该 turn。通过 pane 时，它按一次 Escape，检查条件与 `send` 相同，但要求 main agent 为 working 或 blocked；idle session 以 `idle` 拒绝。
+
+两种 agents 在空输入框中连按两次 Escape 都会打开菜单，因此一次中断后，直到 agent 再次上报或经过 90 秒，都会拒绝再次中断。Codex 随后上报 `Interrupt`，session 变为 idle。Claude Code 不上报，连 idle 通知也没有，因此 tmag 记录已投递的结果：`Halt` event 将 session 标记为 idle，请求标记为已拒绝。
+
+<!-- Translation source: CLI-Reference.md @ bf57986fe85b97e2b4c432fcd853fdbffb0f63c4 -->

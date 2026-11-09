@@ -1,0 +1,24 @@
+<div align="right"><strong><a href="https://github.com/ChrAlpha/tmux-agent-experience/wiki/Troubleshooting">🇬🇧English</a></strong> | <strong>🇨🇳中文</strong></div>
+
+# 故障排查
+
+先运行 `tmag doctor`。安装 skill 中的[排查表](https://github.com/ChrAlpha/tmux-agent-experience/blob/main/SKILL.md#triage)涵盖安装、插件批准及 pane 关联问题。
+
+## 诊断
+
+新的 `hook.log` 记录仅包含时间戳、来源和固定的失败类别，不含命令输出或 hook 输入。日志通过串行化追加和轮转控制在 256 KiB；旧的原始记录最多保留到下次轮转，doctor 展示时会脱敏。
+
+`tmag doctor` 共用一个两秒的诊断预算，限制宿主命令输出，并清理自己启动的辅助进程。它报告当前第一个元数据故障及位置、从最多 32 个目录条目中读取的最近 hook 联系时间、近期仅含元数据的 hook 失败记录，以及现有 event log 验证结果。
+
+未完成的探测保持 unknown；历史失败本身不能证明当前仍有故障。日志验证沿用既有恢复行为，doctor 不提供历史取证完整性保证。
+
+## 已知限制
+
+- Agent 第一次 hook 之前（启动、目录信任对话框等阶段）显示为 `unknown`。
+- Claude Code 不上报通过 Esc 中断的 turn，之后也可能不发送 idle 通知。因此，直接在终端中断的 session 可能一直显示 `working`，直到下一个 prompt；通过 `tmag interrupt` 中断则会立即变为 idle。
+- Codex title items 不是稳定接口。tmag 读取 Codex 0.166 的 `thread-id` 项：thread id 前 29 个字符加 `...`，可位于 title 任意位置。若后续 Codex 版本改变格式，Codex panes 将无法关联到 sessions；daemon 中存在 Codex sessions 却没有对应 panes 时，`tmag doctor` 会警告。
+- Codex thread 在第一个 prompt 前已存在，但 hooks 从该 prompt 才开始运行；此前 pane 显示为 `unknown`。
+- Codex daemon 在最后一个终端关闭后约一分钟卸载 thread，此时才上报 thread 结束。
+- 无法证明运行 `claude attach` 的 pane 对应哪个后台 session，见 [Session 与 pane](CLI-Reference-zh-CN#session-与-pane)。
+
+<!-- Translation source: Troubleshooting.md @ bf57986fe85b97e2b4c432fcd853fdbffb0f63c4 -->

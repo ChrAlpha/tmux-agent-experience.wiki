@@ -1,3 +1,5 @@
+<div align="right"><strong>🇬🇧English</strong> | <strong><a href="https://github.com/ChrAlpha/tmux-agent-experience/wiki/CLI-Reference-zh-CN">🇨🇳中文</a></strong></div>
+
 # CLI Reference
 
 Agent hooks find the plugin's binary on their own, and so do agents with the

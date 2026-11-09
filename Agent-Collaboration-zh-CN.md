@@ -1,0 +1,31 @@
+<div align="right"><strong><a href="https://github.com/ChrAlpha/tmux-agent-experience/wiki/Agent-Collaboration">🇬🇧English</a></strong> | <strong>🇨🇳中文</strong></div>
+
+# Agent 协作
+
+Agents 从各自的 tools 中运行相同的 CLI 命令。tmag 通过 process table 识别调用者，与识别 pane 对应 session 的方式一致：如果命令的祖先进程包含某个 agent 进程，调用者就是该 agent。
+
+具体 session 则从该进程承载的 sessions 中确定：使用 agent 为 tools 设置的变量（`CLAUDE_CODE_SESSION_ID`、`CODEX_THREAD_ID`）区分，或在只有一个 session 时直接确定。环境变量本身不能作为证明。无法确定 session 时，tmag 只能确认 agent 身份。`tmag list` 会标记调用者自己的 session；`--json` 通过 `caller` 返回调用者信息。
+
+每个 `Send`、`Halt`、`Answer` 都记录来源：`from` 表示调用命令的 pane，`by` 表示调用命令的 agent。Agent 对自己的 session 执行控制命令会被拒绝，代码为 `self`，因为要发送 prompt、中断或回应的 turn 正是当前运行命令的 turn。
+
+回应请求相当于代用户作决定，因此只有 `@tmag-answer` 为 `agents` 时，agent 才能回应；否则返回 `agent`。这避免 agent 意外批准自己或其他 agents 的请求，日志也会记录每次决定。这不是 security boundary：agent 仍可通过 tmux 本身向任意 pane 输入。
+
+Agent 需要先知道这些命令，才会使用它们。缺少相关说明时，收到“联系另一个 agent”的要求，它们可能用 `tmux send-keys` 输入，并从屏幕判断状态。`tmag-peers` 插件负责提供这部分说明。
+
+它的 `peers` skill 说明何时操作另一个 agent（用户提出要求，或 peer 在用户授权的工作范围内发来请求）、可用命令及拒绝原因，并要求不要回退到直接使用 tmux。Claude Code 插件会将 `tmag` 加入 agent 的 `PATH`；Codex skill 则从自身目录运行 launcher。两者最终调用的都是 hooks 使用的同一个 binary。
+
+Prompt 本身不带可信的发送者信息。因此 agent 发送 prompt 时，tmag 根据已证明的调用者身份写入第一行，说明发送它的 agent、session 及回复方式。没有 skill 的 agent 也能遵循：
+
+```
+[tmag] From claude 1787a44e-…, another agent. Answer in your final message.
+[tmag] From claude 1787a44e-…, another agent. When done, send your answer on stdin to: tmag reply 1787a44e-… -
+[tmag] Reply from codex 01a19fda-…, another agent, to your prompt. Do not reply to it.
+```
+
+第一种由 `send` 写入：发送方通过 `send --wait` 等待该 turn，再用 `read --last` 读取回复。第二种由 `send --reply` 写入：发送方结束自己的 turn，将回复作为下一个 prompt 接收。第三种由 `tmag reply` 写入。
+
+传给 `send` 或 `reply` 的 prompt 不能以 `[tmag]` 开头，否则是 usage error。因此，经 tmag 投递且第一行以该标记开头的 prompt，其发送者信息由 tmag 根据已证明的 agent 身份生成。用户发送的 prompt 不加这一行。装有 skill 的 agent 会将其视为同事的请求，并且不再回复一条 reply。这套保证只适用于 tmag 投递的 prompts；它不构成对其他输入方式的 security boundary。
+
+`tmag reply` 与 `send` 的投递方式相同，但会等待忙碌的请求方变为 idle，再发送回复，直到 `--timeout`（默认一分钟）到期。此时 exit code 为 `4` 表示未投递。只有 tmag 能证明其 session 身份的 agent，才可以发送 reply 或要求对方通过 reply 回复。
+
+<!-- Translation source: Agent-Collaboration.md @ bf57986fe85b97e2b4c432fcd853fdbffb0f63c4 -->

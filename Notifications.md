@@ -1,3 +1,5 @@
+<div align="right"><strong>🇬🇧English</strong> | <strong><a href="https://github.com/ChrAlpha/tmux-agent-experience/wiki/Notifications-zh-CN">🇨🇳中文</a></strong></div>
+
 # Notifications
 
 `@tmag-notify` is an optional local command run for `blocked` and `finished`

@@ -1,3 +1,5 @@
+<div align="right"><strong>🇬🇧English</strong> | <strong><a href="https://github.com/ChrAlpha/tmux-agent-experience/wiki/Architecture-and-Contracts-zh-CN">🇨🇳中文</a></strong></div>
+
 # Architecture and Contracts
 
 ## Design guarantees

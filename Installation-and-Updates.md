@@ -1,3 +1,5 @@
+<div align="right"><strong>🇬🇧English</strong> | <strong><a href="https://github.com/ChrAlpha/tmux-agent-experience/wiki/Installation-and-Updates-zh-CN">🇨🇳中文</a></strong></div>
+
 # Installation and Updates
 
 ## Requirements

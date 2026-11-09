@@ -1,3 +1,5 @@
+<div align="right"><strong>🇬🇧English</strong> | <strong><a href="https://github.com/ChrAlpha/tmux-agent-experience/wiki/Agent-Collaboration-zh-CN">🇨🇳中文</a></strong></div>
+
 # Agent Collaboration
 
 Agents use the same verbs, run from their tools, and tmag tells who runs one
