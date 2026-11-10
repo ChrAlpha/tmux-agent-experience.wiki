@@ -139,4 +139,4 @@ Pi 和 oh-my-pi 只能在 agent 内回应：Pi 的对话框属于打开它的 ex
 
 这些 agents 在空输入框中连按两次 Escape 都会打开菜单，因此一次中断后，直到 agent 再次上报或经过 90 秒，都会拒绝再次中断。Codex 随后上报 `Interrupt`，Pi 和 oh-my-pi 上报被中止 turn 的结束，session 变为 idle。处于 blocked 的 Pi 或 oh-my-pi 收到 Escape 时会拒绝其对话框，并由 agent 自行决定 turn 是否继续，随后上报其结果。Claude Code 不上报，连 idle 通知也没有，因此 tmag 记录已投递的结果：`Halt` event 将 session 标记为 idle，请求标记为已拒绝。
 
-<!-- Translation source: CLI-Reference.md @ 696e7a9714f1bf00b6f1c903b4daecd8a724bc93 -->
+<!-- Translation source: CLI-Reference.md @ 49def587d61f71a8afa3bdcb14f1eab488e038c2 -->

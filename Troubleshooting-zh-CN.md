@@ -24,4 +24,4 @@
 - Pi session 中，extension 在 turn 期间打开的任何对话框（包括 permission gate）都会显示为 `blocked (question)`：Pi 不会告知是哪一种。
 - Pi 在所有模式下都把进程命名为 `pi`。由其他程序（例如编辑器）在 pane 中运行时，它会上报自己的模式并作为 service 运行，但该 pane 仍会列为一个未显示任何 session 的 `pi` pane。
 
-<!-- Translation source: Troubleshooting.md @ bf57986fe85b97e2b4c432fcd853fdbffb0f63c4 -->
+<!-- Translation source: Troubleshooting.md @ 49def587d61f71a8afa3bdcb14f1eab488e038c2 -->
