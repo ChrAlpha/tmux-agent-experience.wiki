@@ -23,9 +23,16 @@ no security boundary: an agent can type into any pane with tmux itself.
 Agents do not use these verbs unless told about them: asked to message
 another agent, they type into its pane with `tmux send-keys` and judge its
 state from its screen. The `tmag-peers` plugin is what tells them. Its skill,
-`peers`, covers when to act on another agent (when the person asks, or a
-peer's prompt asks within the person's work), the verbs and their refusals,
-and never to fall back to tmux. In Claude Code the plugin puts `tmag` on the
+`peers`, covers when to look at and act on another agent, the verbs, and
+never to fall back to tmux. An agent looks when the person asks it to involve
+one, or on a signal that a peer shares its work: changes it did not make, or
+a branch switch, history rewrite or process stop it is about to make. It
+never checks peers routinely. It acts when the person asks, when a peer's
+prompt asks within the person's work, or, on its own, to settle a collision
+with a peer in the same repository: it leaves the peer's changes alone, tells
+the person, and prompts the peer only if it is idle and one short message
+settles it. What to do after a refusal or an error comes from tmag itself, on
+the line after it, starting with `next:`. In Claude Code the plugin puts `tmag` on the
 agent's `PATH`; in Codex the skill runs it from its own directory. Either way
 it is a launcher that runs the binary the agent's hooks run.
 

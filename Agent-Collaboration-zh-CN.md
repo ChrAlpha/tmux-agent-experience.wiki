@@ -12,7 +12,7 @@ Agents 从各自的 tools 中运行相同的 CLI 命令。tmag 通过 process ta
 
 Agent 需要先知道这些命令，才会使用它们。缺少相关说明时，收到“联系另一个 agent”的要求，它们可能用 `tmux send-keys` 输入，并从屏幕判断状态。`tmag-peers` 插件负责提供这部分说明。
 
-它的 `peers` skill 说明何时操作另一个 agent（用户提出要求，或 peer 在用户授权的工作范围内发来请求）、可用命令及拒绝原因，并要求不要回退到直接使用 tmux。Claude Code 插件会将 `tmag` 加入 agent 的 `PATH`；Codex skill 则从自身目录运行 launcher。两者最终调用的都是 hooks 使用的同一个 binary。
+它的 `peers` skill 说明何时查看和操作另一个 agent、可用命令，并要求不要回退到直接使用 tmux。Agent 在用户要求它让另一个 agent 参与时查看 peers，或在出现 peer 与自己共享工作的信号时查看：出现了不是它做的改动，或它即将切换分支、改写历史、停止进程。它从不例行检查 peers。它在用户要求时、在 peer 于用户授权的工作范围内发来请求时操作 peer，或主动解决与同一仓库中 peer 的冲突：保留 peer 的改动，告知用户，仅当 peer 空闲且一条简短消息就能解决冲突时才向它发送 prompt。拒绝或出错后该怎么做由 tmag 自己给出，在错误之后以 `next:` 开头的那一行。Claude Code 插件会将 `tmag` 加入 agent 的 `PATH`；Codex skill 则从自身目录运行 launcher。两者最终调用的都是 hooks 使用的同一个 binary。
 
 Prompt 本身不带可信的发送者信息。因此 agent 发送 prompt 时，tmag 根据已证明的调用者身份写入第一行，说明发送它的 agent、session 及回复方式。没有 skill 的 agent 也能遵循：
 

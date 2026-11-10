@@ -3,7 +3,7 @@
 # HTTP API
 
 `tmag serve` exposes this local instance through the independently versioned
-[`tmag/http/v1` contract](https://github.com/ChrAlpha/tmux-agent-experience/blob/main/docs/http-api.md). `prefix + M-r` starts it in a tmux
+[`tmag/http/v2` contract](https://github.com/ChrAlpha/tmux-agent-experience/blob/main/docs/http-api.md). `prefix + M-r` starts it in a tmux
 window; closing that window stops it. Its default listener is
 `127.0.0.1:7777`. The tmux plugin, hooks and CLI work independently of serve.
 

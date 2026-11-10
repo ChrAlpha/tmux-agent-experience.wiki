@@ -48,11 +48,12 @@ runs:
 | `unknown` | Reported by nothing yet. A pane shows `unknown` while its agent has not reported (startup, trust dialogs, plugin not installed) or tmag has no proof of the session it shows. |
 
 A session ends with its agent's `SessionEnd`, or when the process it runs in
-exits without one. Optional `last_hook_at` records accepted hook contact in JSON
-and `inspect`, independently of the state's `since`. A contact-only update is a
-complete session event with unchanged `since`; contact time never establishes
-state freshness, control authority or eligibility for cleanup. Records without
-this optional timestamp remain readable in the supported state layout.
+exits without one. Optional `last_hook_at` is the session's last hook contact
+in JSON and `inspect`, independently of the state's `since`: its record keeps
+it, updated at most every ten seconds when nothing else changes, and an event
+carries it as of the change, but contact alone logs no event. Contact time
+never establishes state freshness, control authority or eligibility for
+cleanup.
 
 ## Sessions and panes
 

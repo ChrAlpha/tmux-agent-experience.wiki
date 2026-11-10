@@ -2,7 +2,7 @@
 
 # HTTP API
 
-`tmag serve` 通过独立版本的 [`tmag/http/v1` 协议](https://github.com/ChrAlpha/tmux-agent-experience/blob/main/docs/http-api.md)暴露本地实例。`prefix + M-r` 在 tmux window 中启动它，关闭 window 即停止。默认监听 `127.0.0.1:7777`。tmux 插件、hooks 和 CLI 的运行独立于 serve。
+`tmag serve` 通过独立版本的 [`tmag/http/v2` 协议](https://github.com/ChrAlpha/tmux-agent-experience/blob/main/docs/http-api.md)暴露本地实例。`prefix + M-r` 在 tmux window 中启动它，关闭 window 即停止。默认监听 `127.0.0.1:7777`。tmux 插件、hooks 和 CLI 的运行独立于 serve。
 
 每个客户端使用自己的 bearer credential，以 owner 身份认证。所有 owner credentials 权限相同，可通过 `tmag auth` 分别撤销：`issue` 创建 credential；`pair` 创建有效期十分钟、仅可使用一次的 invitation；`list` 显示元数据；`revoke` 撤销一个或全部 credentials。`issue` 和 `pair` 支持 label，以及为最终 credential 设置有效期的可选 `--ttl`。
 

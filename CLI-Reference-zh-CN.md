@@ -39,9 +39,7 @@ $ tmag watch                   # JSON lines: a snapshot, then every change
 | `idle` | 等待下一个 prompt。Turn 失败后 kind 为 `error`。 |
 | `unknown` | 尚无状态上报。Agent 尚未上报（启动、信任对话框、插件未安装），或 tmag 无法证明 pane 对应的 session 时，该 pane 显示 `unknown`。 |
 
-Session 在 agent 上报 `SessionEnd` 时结束；若承载它的进程未上报就退出，也视为结束。可选的 `last_hook_at` 在 JSON 和 `inspect` 中记录已接受的 hook 联系时间，独立于状态的 `since`。
-
-仅更新时间的联系仍发布完整 session event，但保持 `since` 不变。联系时间不能证明状态仍有效，也不授予控制权限或清理资格。在受支持的 state layout 中，缺少该可选时间戳的记录仍可读取。
+Session 在 agent 上报 `SessionEnd` 时结束；若承载它的进程未上报就退出，也视为结束。可选的 `last_hook_at` 是 session 最近一次 hook 联系的时间，出现在 JSON 和 `inspect` 中，独立于状态的 `since`：它保存在 record 中，在没有其他变化时最多每十秒更新一次；event 携带的是变更当时的值，仅有联系不会记录 event。联系时间不能证明状态是新的，也不授予控制权限或清理资格。
 
 ## Session 与 pane
 

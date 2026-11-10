@@ -21,13 +21,13 @@
 
 ## Machine contract
 
-Every JSON document carries `"schema": "tmag/v1"`.
+Every JSON document carries `"schema": "tmag/v2"`.
 
 `tmag list --json` gives every session and every pane running an agent:
 
 ```json
 {
-  "schema": "tmag/v1",
+  "schema": "tmag/v2",
   "seq": 42,
   "caller": { "pane": { "server": "/tmp/tmux-1000/default", "id": "%5" } },
   "sessions": [
@@ -106,54 +106,33 @@ of them is such an event. `event` is the hook's name, or one of:
 `by`, the agent whose tool ran it (`agent`, and `session` and `subagent` when
 known), when there is one (see [Agents acting on agents](Agent-Collaboration)).
 
-A session changes only through events, so a client that applies
-events to the snapshot and replaces its pane list with each `panes` document
-stays current. Changes that come without a hook (a pane closes, an agent is
-killed, a title shows another thread) are found by whichever tmag process
-looks next, `watch` itself every two seconds, and recorded once as events.
-A change is logged even when the tmag process that made it dies before
-logging it: the next one to touch the session logs it. An event may therefore
-repeat. After a disconnect, `tmag watch --since <last seq>`
-replays what was missed
-and sends the pane list, or starts over with a new snapshot if those events
-were already rotated away.
+A change is made where it lives, the session's record or the pane's options,
+and then logged, best effort: if the tmag process that made it dies before
+logging it, the session's next event, or the next snapshot, reports it. A
+client that applies events to the snapshot and replaces its pane list with
+each `panes` document stays current, and tolerates an event it has already
+applied. Changes that come without a hook (a pane closes, an agent is killed,
+a title shows another thread) are found by whichever tmag process looks next,
+`watch` itself every two seconds.
 
-A running watch that falls behind retained history ends with
-`history_unavailable` instead of silently skipping changes. Replace the local
-image with a fresh snapshot before continuing. An interrupted final log write
-is repaired before another append; repair and ambiguous recovered publication
-invalidate prior cursors and require a fresh snapshot. A malformed complete
-record ends reading or appending with `integrity_loss`, preserving the damaged
-file for explicit maintenance.
-Historical waits propagate these errors: a current snapshot cannot establish
-which past transitions or delivery outcomes occurred.
+Sequence numbers run without gaps through the retained log, from the current
+time in microseconds when the log was created; treat them as ordered,
+otherwise opaque integers. Whenever a watch cannot vouch that it sent every
+event since the last, because events rotated away unread or the log was
+recreated, it sends a new snapshot and goes on from it: replace both the
+session collection and the pane collection whenever a snapshot arrives,
+including when either is empty. After a disconnect, `tmag watch --since
+<last seq>` replays what was missed and sends the pane list, or starts with a
+new snapshot when it cannot.
 
-`tmag watch --resync` opts into replacement snapshots during a running stream.
-Replace both the session collection and the pane collection whenever a snapshot
-arrives; merging retains objects that disappeared. Resync allows at most three
-replacement attempts in thirty seconds, then ends with `history_unavailable` if
-the reader still cannot keep up. Each snapshot capture retries at most three
-times within five seconds. The default stream keeps its terminal-error behavior.
-
-Snapshots are current scans with replay overlap, rather than atomic images at
-`seq`. A scan may already include later state: apply the copied events after it
-and continue following, allowing temporary overlap until replay and pending-write
-repair catch up. A state event's optional `since` timestamp preserves when that
-state and kind actually began, even when the event is appended much later during
-repair. Older events can omit it; deriving `since` from their event time is an
-approximation.
+A snapshot is not an atomic image at `seq`: it is read after `seq`, so it may
+already show changes whose events follow, and applying such an event again
+changes nothing. A state event's `since` is when that state and kind began.
 
 Over SSH, a remote client needs nothing else: `ssh host tmag watch`. A watch
 ends as soon as nobody reads it, even with nothing to send: when its reader
 closes the pipe, or when the connection of a command ssh runs without a
 terminal drops.
-
-Sequence numbers increase across the life of the state directory and start from
-the current time when it is created. Unused reservations leave legitimate gaps;
-gaps alone do not mean events were lost. Treat numbers as opaque, ordered
-integers. Retention and recovery invalidate cursors explicitly. Numeric cursors
-from a different directory are rejected when outside its valid range; a running
-watch also checks log identity independently of the clock.
 
 Inside tmux, the same state is in pane options, read-only, for formats and
 scripts that do not run tmag: `@tmag_agent`, `@tmag_session`, `@tmag_state`,
@@ -163,31 +142,23 @@ scripts that do not run tmag: `@tmag_agent`, `@tmag_session`, `@tmag_state`,
 
 Exit codes: `0` ok, `1` error, `2` usage, `3` refused by the safety gate, `4`
 timeout. With `--json`, errors are also printed as
-`{"schema":"tmag/v1","error":{"code":…,"message":…}}`; codes are `usage`,
+`{"schema":"tmag/v2","error":{"code":…,"message":…}}`; codes are `usage`,
 `not_found`, `ambiguous`, `refused:unbound`, `refused:busy`,
 `refused:background`, `refused:subagent`, `refused:changed`,
 `refused:idle`, `refused:unsupported`, `refused:self`, `refused:agent`,
-`ended`, `no_reply`, `history_unavailable`, `integrity_loss`, `limit_exceeded`,
-`records_unavailable`, `attachment_unavailable`, `timeout` and `error`.
+`ended`, `no_reply`, `records_unavailable`, `timeout` and `error`. On stderr,
+a line starting with `next: ` follows an error when tmag knows what to do
+next.
 
-Every change of a session is admitted whole before any of it is published:
-its records encode to at most 4 MiB and its event line to at most 64 MiB, or
-`limit_exceeded` refuses it with the session and the log as they were. A
-control verb is refused so before anything is typed, pressed or handed to an
-agent. A hook refused so prints nothing and records `limit_exceeded` in
-`hook.log`. Failures after a delivery are of another kind: tmag reports the
-prompt, interrupt or answer delivered but not logged, and does not claim it
-undone.
+What a hook accepts is bounded where it is read: a path longer than any path
+is dropped, names and ids are cut to 256 bytes, and a session keeps at most 32
+pending prompts, 64 requests, running calls and background tasks, and 32
+subagents. A session's record and its events stay small whatever an agent
+sends. Failures after a delivery are of another kind: tmag reports the prompt,
+interrupt or answer delivered but not logged, and does not claim it undone.
 
-Complete session views fail with `records_unavailable` on the first unreadable,
-corrupt, unsafe or oversized record (over 4 MiB), and so does a change an older
-tmag left half-written whose completion would exceed those limits.
-Reconciliation preserves unknown resources and pending event markers, returning
-the failure instead of inventing absence; a pane whose `@tmag_` options mark an
-attachment change tmag cannot read stops it the same way
-(`attachment_unavailable`), its options left as they are. Repair the reported
-metadata before global reconciliation can proceed. This is an explicit refusal,
-not a partial inventory or a claim that every other record was checked.
+A session record tmag cannot read is left out of views and reconciliation,
+and `tmag doctor` reports it; the session's next hook writes it anew.
 
 ## Footprint
 
@@ -198,55 +169,32 @@ not a partial inventory or a claim that every other record was checked.
 | Pane state | `@tmag_*` pane options, gone with the pane | `tmag uninstall --purge` |
 | `tmag serve` | a tmux window, while you keep it open, and `@tmag_api_addr` while it runs | closing the window |
 | Owner credentials | `$XDG_STATE_HOME/tmag/auth/`, or `TMAG_AUTH_DIR`: metadata and verification digests | `tmag auth revoke`, or `tmag uninstall --purge` |
-| Sessions and event log | `$XDG_STATE_HOME/tmag/<realm>/` (default `~/.local/state/tmag/<realm>/`): one file of at most 4 MiB per live session, the current event file, with an 8 MiB rotation threshold, and one rotated file, each line of at most 64 MiB, answer sockets under `req/` while hooks wait. The realm names the process table tmag sees, one per container or machine and boot, so containers that share a home directory keep their sessions apart | `tmag uninstall --purge`; ordinary reconciliation preserves foreign realms and legacy state trees |
-| Coordination | `<state dir>/coord/`: one format marker, a permanent namespace gate, at most 256 pane, 256 session and 256 request-position locks, and one allocation lock | removing the state directory with `tmag uninstall --purge` |
-| Answer endpoints | `<state dir>/req/`: at most 256 `sock-XX`, 256 identity-only `meta-XX` and 256 fixed `temp-XX` positions | safe reuse after the previous listener closed |
-| Session publication temporaries | `<state dir>/sessions/<agent>/.tmag-tmp-s-XX`: at most 256 fixed positions per agent, sharing its session stripes | the next publication at that position |
+| Sessions and event log | `$XDG_STATE_HOME/tmag/v2/<realm>/` (default `~/.local/state/tmag/v2/<realm>/`): one small file per live session, the current event file, with an 8 MiB rotation threshold, and one rotated file. `v2` names the layout of the state, and the realm the process table tmag sees, one per container or machine and boot, so containers that share a home directory keep their sessions apart | `tmag uninstall --purge`; ordinary reconciliation leaves other realms and other layouts' state alone |
+| Locks | `<state dir>/locks/`: at most 256 pane and 256 session lock files, beside the event log's | removing the state directory with `tmag uninstall --purge` |
+| Session write temporaries | `<state dir>/sessions/<agent>/.tmp-XX`: at most 256 per agent, one per session lock | the next write under that lock |
+| Answer sockets | `/tmp/tmag-<uid>/`: one socket per answer hook waiting | the hook, as it leaves; one killed before is removed by a later hook after a minute |
 
-A state directory is dedicated to tmag. Reserved files and names belong to its
-one supported writer protocol. Fresh empty directories initialize the fixed
-layout directly. Existing state without the current `coord/mode` marker (`pool-v2`) refuses
-ordinary reads and writes and requires an explicit migration:
+A state directory holds one layout of tmag's state. A tmag of another layout
+keeps its state elsewhere: the default directory is named after the layout,
+so an upgrade starts afresh beside the old state, which it neither reads nor
+changes, and sessions reappear as their agents' hooks report them. Delete an
+old layout's directory once no tmag of that layout runs. A directory named by
+`TMAG_STATE_DIR` serves one layout: point it at a fresh directory when
+upgrading across layouts.
 
-1. Quiesce **tmag invocations**: finish hooks, answer hooks, `serve`, commands and
-   lock waiters, and pause their launch paths during the upgrade. tmux and the
-   coding agents' main tasks can remain running.
-2. Upgrade every hook/launcher to the new binary. Keep old executables and
-   rollback binaries from writing this state directory afterward.
-3. From your own terminal, run `tmag prune --retire-legacy-locks` with the same
-   `TMAG_STATE_DIR`/realm. This declares those preconditions and publishes the
-   current format immediately. Agents cannot make the declaration. Unknown
-   format markers require inspection or a fresh dedicated state directory.
+A session record is written to the temporary of its lock and renamed over
+the record, so a reader sees one whole record or the other. Files are opened
+without following symlinks, and a log or lock file that is not a regular file
+fails rather than blocks a hook.
 
-Migration preserves legacy lock inodes, sockets and unknown files. It never
-infers retirement from absent processes, old timestamps or unlocked files, and
-never scans or removes old lock files. Mixed-version writers and rollback within
-one directory are unsupported. Keep the old tree when moving to a fresh one.
+An answer hook listens on a socket of its own under `/tmp/tmag-<uid>`, a
+directory tmag uses only if it belongs to the user alone, as tmux does for
+its own sockets. The socket's name derives from the state directory and the
+request, and the hook answers only messages naming its request. A refused
+connection proves a hook gone. A hook that cannot listen leaves the agent's
+own on-screen dialog in control.
 
-Session publication uses one reserved temporary per agent and stripe, beside
-its record, and atomically renames within the same pinned directory. A killed
-publisher can leave at most 512 such temporary positions, regardless of historical
-session count. The next publisher under that stripe reuses the position. Runtime
-root, ancestry, ownership, file type and inode checks refuse aliases or a directory
-replaced during an operation. There is no persistent directory-inode registry:
-a later invocation trusts the operator-selected dedicated tree. Stop tmag writers
-before restoring or replacing it; do not put unrelated files at reserved names.
-
-Answer hooks allocate up to 256 fixed positions; colliding request hashes use
-different free positions. The position lock lasts for the listener's whole
-lifetime. Allocation removes a leftover socket only after the lock and definite
-connection refusal prove it dead. Live or uncertain endpoints, corrupt identity
-metadata and aliases prevent reuse. Request identity is checked again by the
-socket protocol; a short probe returns only identity, never tool input. Bind and
-connect stay within pinned directories on Linux and macOS. Listener close does
-not unlink a pathname that could now belong to someone else. Exhaustion or
-uncertain ownership leaves the agent's own on-screen dialog in control.
-
-Bounded leftovers can remain until reuse. Hooks and ordinary `prune` perform no
-rotating artifact sweeps or legacy-state scans. Session End/Exit handling and
-pending event settlement still run; event-log continuity and its checkpoint
-transaction remain intact. Ordinary reconciliation preserves foreign realms and
-older shared state trees. Idle agents elsewhere may leave their metadata
-untouched for weeks.
+Ordinary reconciliation leaves other realms and other layouts' state alone.
+Idle agents elsewhere may leave their metadata untouched for weeks.
 
 `tmag uninstall` prints the exact removal steps.

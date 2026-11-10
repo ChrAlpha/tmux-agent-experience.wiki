@@ -26,7 +26,7 @@ to collaborate.
 | [HTTP API](HTTP-API) | Serve local state and controls to authorized clients. |
 | [Notifications](Notifications) | Connect alerts to your notification command. |
 | [Troubleshooting](Troubleshooting) | Diagnostics, compatibility and known limitations. |
-| [Architecture & Contracts](Architecture-and-Contracts) | Design guarantees, JSON/events, storage and migration. |
+| [Architecture & Contracts](Architecture-and-Contracts) | Design guarantees, JSON/events and storage. |
 
 ## Project
 

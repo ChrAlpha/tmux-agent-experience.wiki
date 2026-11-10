@@ -23,7 +23,7 @@
 | [HTTP API](HTTP-API-zh-CN) | 向获授权的客户端提供本地状态和控制能力。 |
 | [通知](Notifications-zh-CN) | 将提醒接入你的通知命令。 |
 | [故障排查](Troubleshooting-zh-CN) | 诊断、兼容性和已知限制。 |
-| [架构与协议](Architecture-and-Contracts-zh-CN) | 设计保证、JSON/events、存储和迁移。 |
+| [架构与协议](Architecture-and-Contracts-zh-CN) | 设计保证、JSON/events 和存储。 |
 
 ## 项目
 
