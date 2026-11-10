@@ -28,4 +28,4 @@ Prompt 本身不带可信的发送者信息。因此 agent 发送 prompt 时，t
 
 `tmag reply` 与 `send` 的投递方式相同，但会等待忙碌的请求方变为 idle，再发送回复，直到 `--timeout`（默认一分钟）到期。此时 exit code 为 `4` 表示未投递。只有 tmag 能证明其 session 身份的 agent，才可以发送 reply 或要求对方通过 reply 回复。
 
-<!-- Translation source: Agent-Collaboration.md @ bf57986fe85b97e2b4c432fcd853fdbffb0f63c4 -->
+<!-- Translation source: Agent-Collaboration.md @ 696e7a9714f1bf00b6f1c903b4daecd8a724bc93 -->

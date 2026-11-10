@@ -20,4 +20,4 @@ Credentials 持久化在 `$XDG_STATE_HOME/tmag/auth/`，默认 `~/.local/state/t
 
 Tunnel 账户、部署、UI assets 和多机器聚合由外部客户端负责。现有 web client 与 command gateway 已拆到 `tmag-client` 仓库，使用公开协议并独立发布。
 
-<!-- Translation source: HTTP-API.md @ bf57986fe85b97e2b4c432fcd853fdbffb0f63c4 -->
+<!-- Translation source: HTTP-API.md @ 696e7a9714f1bf00b6f1c903b4daecd8a724bc93 -->

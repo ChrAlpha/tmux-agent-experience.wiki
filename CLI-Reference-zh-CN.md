@@ -136,4 +136,4 @@ Codex 在 hooks 结束后才显示对话框，因此没有 hook 在那里等待�
 
 两种 agents 在空输入框中连按两次 Escape 都会打开菜单，因此一次中断后，直到 agent 再次上报或经过 90 秒，都会拒绝再次中断。Codex 随后上报 `Interrupt`，session 变为 idle。Claude Code 不上报，连 idle 通知也没有，因此 tmag 记录已投递的结果：`Halt` event 将 session 标记为 idle，请求标记为已拒绝。
 
-<!-- Translation source: CLI-Reference.md @ bf57986fe85b97e2b4c432fcd853fdbffb0f63c4 -->
+<!-- Translation source: CLI-Reference.md @ 696e7a9714f1bf00b6f1c903b4daecd8a724bc93 -->
