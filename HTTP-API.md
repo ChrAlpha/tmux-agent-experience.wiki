@@ -24,6 +24,17 @@ home, including containers, must select separate directories unless they
 intentionally share owner authorization. Session cleanup and upgrades keep
 credentials; full uninstall with `--purge` removes this instance's credentials.
 
+## Control
+
+An authorized client acts through the same contract: `POST /v2/act` with a
+`verb` and a `target`. `send` delivers a prompt now — an idle session starts
+a turn, a working one reads it at its next step, and a Codex daemon thread
+joins its active turn — and carries `text`; `interrupt` stops a running
+turn, and `answer` decides an open request. Every control result reports
+`via`, the channel that carried it. Owner callers have no agent identity, so
+an owner's prompt carries no sender line. `GET /v2/info` lists the supported
+operation names.
+
 | Serve flag | Meaning |
 | --- | --- |
 | `--addr ADDR` | loopback listen address |

@@ -10,6 +10,10 @@ Token 只在签发时返回，持久化存储仅保存用于验证的 digest。�
 
 Credentials 持久化在 `$XDG_STATE_HOME/tmag/auth/`，默认 `~/.local/state/tmag/auth/`，独立于 session realms。`TMAG_AUTH_DIR` 用于选择实例的授权目录。共享 home 的不同部署（包括 containers）应选择不同目录，除非有意共享 owner 授权。Session 清理及升级会保留 credentials；使用 `--purge` 完整卸载时会移除当前实例的 credentials。
 
+## 控制
+
+获授权的客户端通过同一协议执行操作：`POST /v2/act`，携带 `verb` 和 `target`。`send` 立即投递 prompt——idle session 会启动一个 turn，working session 会在下一个步骤读到它，Codex daemon thread 则会并入当前 turn——并携带 `text`；`interrupt` 停止运行中的 turn，`answer` 回应未决请求。每个控制结果都通过 `via` 报告所用渠道。owner 调用者没有 agent 身份，因此 owner 的 prompt 不携带发送者行。`GET /v2/info` 列出支持的操作名。
+
 | Serve flag | 含义 |
 | --- | --- |
 | `--addr ADDR` | Loopback 监听地址。 |

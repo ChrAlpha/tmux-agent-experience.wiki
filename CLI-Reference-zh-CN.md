@@ -17,6 +17,8 @@ work:3.0   %9    codex   unknown              -    -         ~/src/web
 $ tmag send 01a19fda --wait "Review the diff in HEAD and list risky changes"
 01a19fda idle
 $ tmag read 01a19fda --last    # the reply that ended its turn
+$ tmag send 01a19fda "The parser moved to internal/parse.go."
+sent to 01a19fda (%7) seq 43
 
 $ tmag interrupt 01a1          # stop the running turn
 $ tmag request 1787 3f9c2a01b6d4             # what an open request asks
@@ -54,7 +56,7 @@ Session 与显示它的 panes 是分开的。Claude Code、Pi、oh-my-pi session
 
 关联仅在同一个 agent 进程（pid 和启动时间均相同）继续运行于 pane 时有效；对于 Codex，还要求 title 继续显示该 session。Codex pane 显示该 session 的 subagent 时，关联仍保留，view 为 `subagent`。
 
-Bell、`prefix + A`、pane 边框和 `send` 只作用于已关联 panes。tmux 展示无法表达不确定性，因此不会把猜测当作事实。Thread names 来自 prompts，可能重复，不能作为证据。
+Bell、`prefix + A` 和 pane 边框只作用于已关联 panes；通过 pane 投递的 send 需要这种关联，而用户在工作 session 中的 prompt 或 agent 的 prompt 会走 session 自己的渠道。tmux 展示无法表达不确定性，因此不会把猜测当作事实。Thread names 来自 prompts，可能重复，不能作为证据。
 
 对于共享 daemon 中的 Codex，需启用一次 `thread-id` title item：在 Codex 中运行 `/title`，选择 `thread-id`，Codex 自己会保存配置。此前 sessions 仍会列出状态，但 Codex panes 显示 `unknown`。手动编辑时，等效配置为：
 
@@ -67,17 +69,20 @@ terminal_title = ["activity", "thread-name", "project-name", "thread-id"]
 
 ## 控制
 
-tmag 为所有 agents 提供相同的控制命令：`send` 发送 prompt、`interrupt` 中断 turn、`answer` 回应请求。每种操作都有相应的 gate，tmag 按 agent 和 runtime 选择投递渠道：
+tmag 为所有 agents 提供相同的控制命令：`send` 发送 prompt、`interrupt` 中断 turn、`answer` 回应请求。每种操作都有相应的 gate，tmag 按 agent、runtime、调用者以及 send 请求的回应方式选择投递渠道：
 
 | Session | `send` | `interrupt` | `answer` |
 | --- | --- | --- | --- |
-| Claude Code, terminal | pane | pane | hook |
-| Claude Code, background | — | — | hook |
+| Claude Code, terminal | idle 时 pane，working 时 inbox | pane | hook |
+| Claude Code, background | inbox（用户的 `--wait` 不受支持） | — | hook |
 | Codex, daemon (`runtime: service`) | service | service | service |
-| Codex, `--no-daemon` | pane | pane | — |
-| Pi, oh-my-pi | pane | pane | — |
+| Codex, `--no-daemon` | 仅 idle 时 pane | pane | — |
+| Pi, oh-my-pi, terminal | idle 时 pane，working 时 inbox | pane | — |
+| Pi, oh-my-pi，为程序而运行 | — | — | — |
 
-Session 的 `capabilities` 列出存在可用投递渠道的操作。没有渠道可用时，以 `unsupported` 拒绝。每次投递的输出和 event 都通过 `via` 报告所用渠道。
+对于 `send`，用户的 prompt 只在 session idle 时通过 pane 输入，session 工作时则走 session 自己的渠道。Agent 的 prompt 无论状态都走 session 自己的渠道；仅当 session idle 且无法证明其 inbox 时，才回退到 pane。该渠道是 Claude Code 的 inbox、Pi 和 oh-my-pi 中 tmag 的 extension，或 Codex daemon 的 control socket。
+
+Session 的 `capabilities` 列出存在可用投递渠道的操作。没有渠道可用时，以 `unsupported` 拒绝。这些能力只由 agent 和 runtime 决定，因此即使 agent 的 inbox 尚不可证明，`send` 也会出现在列表中；实际 send 仍需要可证明的渠道，或在该 session idle 时使用 pane。每次投递的输出和 event 都通过 `via` 报告所用渠道。
 
 ## 读取回复
 
@@ -89,25 +94,63 @@ Session 的 `capabilities` 列出存在可用投递渠道的操作。没有渠�
 
 ## 发送 prompt
 
-`tmag send` 可通过唯一显示目标 session 的 pane 向 idle session 投递 prompt，要求 pane 具备 `process` 或 `title-id` 证据，其中的 agent 占有终端前台，并显示 main agent。输入之前，会先持有 pane lock，再持有 session lock，重新检查所有条件。
+`tmag send <target> [--wait | --reply] [--timeout D] [--json] [text | -]`
+默认立即投递 prompt：idle session 会用它启动一个 turn，working session 会在
+下一个步骤读到它。`--reply` 以相同方式投递，并要求接收方完成后通过 `tmag
+reply` 回复；这需要 tmag 能证明调用者的 session。`--wait` 要求一个属于它自己
+的 turn：session 必须 idle，prompt 会启动一个 turn，命令会等待该 turn 结束或
+阻塞于请求；`--timeout`（默认 30 分钟）限制这次等待。`--wait` 与 `--reply`
+不能同时使用。
 
-忙碌 session 会被拒绝，不排队，因此 turn id 始终对应启动它的 prompt。挂起或处于后台的 agent 会被拒绝，避免 prompt 进入接管终端的 shell。显示不接收输入的 Codex subagent 的 pane 也会被拒绝。多个 panes 显示同一 session 时，需指定 pane target。
+调用者决定由哪个渠道承载 prompt。用户的 prompt 保留用户的身份：session idle
+时，它通过显示该 session 的 pane 输入（证据为 `process` 或 `title-id`），且
+该 pane 的 agent 占有终端前台并显示 main agent；挂起或处于后台的 agent、显示
+subagent 的 pane 都会被拒绝。session 工作时，用户的 prompt 改走 session 自己
+的渠道，因此不会向忙碌的 pane 输入。Agent 的 prompt 无论状态都走 session 自己
+的渠道；仅当 session idle 且无法证明其 inbox 时，才回退到 pane。该渠道是
+Claude Code 的 inbox、Pi 和 oh-my-pi 中 tmag 的 extension，或 Codex daemon 的
+control socket。以 `--no-daemon` 运行的 Codex session 除 pane 外没有渠道，因此
+只在 idle 时接收 prompt；用户的 `--wait` 无法到达没有 pane 的 Claude Code
+background session。
 
-投递使用 bracketed paste，再按 Enter。内容中的控制字符会先被移除，防止转发文本提前结束 paste 或触发按键。Agent 输入框中的现有草稿会与 prompt 拼接：两种 agent 都没有无副作用清空草稿的按键，因此 tmag 保留草稿。
+Session 不能留有尚未确认的 tmag 投递。`--wait` 的 prompt 在 agent 启动该 turn
+前一直占用；异步 prompt 则在 main agent 再次上报前占用。任一标记存在期间，再次
+send 会被拒绝为 `busy`；两者都会在 15 秒后释放。没有渠道的 working session
+会被拒绝为 `busy`，而不会向 pane 输入。Agent 对自身 session 执行 send 会被拒绝
+为 `self`；prompt 写入前 session 结束会返回错误 `ended`。
 
-Hooks 也在相同的 session lock 下更新 session，因此 prompt 启动的 turn 总是在对应 `Send` event 之后记录。Agent 自身的 hook 确认 turn 开始前，后续发送都会被拒绝；即使输入操作报错也一样，因为 prompt 可能实际已送达。
+通过 pane 投递时使用 bracketed paste，再按 Enter。内容中的控制字符会先被移除，
+防止转发文本提前结束 paste 或触发按键。Agent 输入框中的现有草稿会与 prompt
+拼接：两种 agent 都没有无副作用清空草稿的按键，因此 tmag 保留草稿。Hooks 也在
+相同的 session lock 下更新 session，因此 prompt 启动的 turn 总是在对应 `Send`
+event 之后记录。
 
-`send --wait` 等待该 turn 结束或阻塞于请求，并报告结果。不启动 turn 的输入（例如 slash command）会在 15 秒后释放 session，此时 `send --wait` 返回 `"started": false`。
+`send --wait` 报告 session 最终到达的状态：turn 结束时为 `ID idle`；中途停于
+请求时为 `ID blocked (KIND)`。不启动 turn 的输入（例如 slash command）会在 15
+秒后释放 session，此时 `send --wait` 返回 `"started": false`。Session 结束时，
+`wait` 和 `send --wait` 以错误码 `ended` 退出；`--wait` 在投递后超时会说明
+prompt 已投递但后续结果未知，因此应再次运行 `tmag wait`，而不是重复发送。
 
-Session 结束时，`wait` 和 `send --wait` 以错误码 `ended` 退出。
+`Send` event 在 prompt 写入前记录。写入后的明确拒绝证明什么都没投递；其他错误则
+无法确认 agent 是否接收了 prompt，错误信息会说明这一点。Gate 拒绝以 `3` 退出；
+渠道明确未接收或结果未知则以 `1` 退出，并由错误信息区分。
+
+## 回复
+
+`tmag reply <target> [--timeout D] [--json] [text | -]` 回应要求回复的 prompt，
+第一行为 `[tmag] Reply from … Do not reply to it.`。它通过请求方自己的渠道——
+inbox，或 Codex daemon 的 control socket——立即送出，无论请求方状态如何。只有
+pane 的请求方会在 idle 时通过其 pane 接收；该请求方忙碌时，`reply` 仅针对
+`busy` 拒绝重试，直到 `--timeout`（默认一分钟）。只有 tmag 能证明其 session
+身份的 agent 才能发送 reply。超时以 `4` 退出，并说明是否已投递：拒绝或渠道明确
+未接收都证明什么都没投递，可以再次运行；其他错误则结果未知，不得再次发送。输出为
+`replied to ID (CHANNEL) seq N`；通过 pane 投递时括号内为 pane id。
 
 ## 通过 Codex daemon
 
 Codex daemon 中的 thread 通过 daemon 的 control socket（`$CODEX_HOME/app-server-control/app-server-control.sock`）接收 prompts 和中断，无论是否有 pane 显示该 thread；终端中看到的 turn 与直接输入时一致。tmag 只为单次命令连接，随后断开。
 
-仅当 socket 对应的进程是运行该 thread hooks 的进程或其祖先进程时，tmag 才会操作。发送前还会询问 daemon：`send` 要求 thread idle，`interrupt` 要求 thread 正在运行。
-
-Daemon 会将发给运行中 turn 的 prompt 作为 steering，而不是拒绝，因此 tmag 自身仍保留 idle gate：终端中同时输入的 prompt 仍可能合并进同一个 turn。由于 daemon 在响应前就运行 turn hooks，tmag 会先记录 `Send` 或 `Halt` event，再向 daemon 发出请求。
+仅当 socket 对应的进程是运行该 thread hooks 的进程或其祖先进程时，tmag 才会操作。发送前还会询问 daemon：不带 `--wait` 的 `send` 接受 idle 或 active 的 thread，`--wait` 要求 idle，`interrupt` 要求 thread 正在运行。Daemon 会接收发给运行中 turn 的 prompt 而不是拒绝，因此不带 `--wait` 的 send 会并入当前 turn；`--wait` 保留 tmag 的 idle gate，因此其 prompt 会启动自己的 turn。由于 daemon 在响应前就运行 turn hooks，tmag 会先记录 `Send` 或 `Halt` event，再向 daemon 发出请求。
 
 第一个连接新 daemon 的客户端可能被记录为之后 threads 的 originator，因此 tmag 只连接已经运行目标 thread 的 daemon。
 
@@ -121,7 +164,7 @@ Claude Code 插件的 `PermissionRequest` hook 为 `tmag answer-hook`：它先�
 
 后台 sessions 同样会等待，因此无需终端也能回应。发生任何失败，或等待达到 590 秒时，hook 会静默退出，保留 agent 自己的对话框处理决定。`@tmag-answer` 为 `off` 时不等待；所有 agents 的 `answer` 都会返回 `unsupported`。
 
-对于 Codex daemon 中的 thread，`answer` 在与 `send` 相同的身份验证条件下，通过 control socket 接入。Daemon 重放仍在等待的 approvals，每个 approval 标识对应的 tool call。tmag 回应与该 request 的调用相匹配的 approval（`Bash`、`write_stdin` 对应 command approval，`apply_patch` 对应 file change），待 daemon 确认解决后断开。
+对于 Codex daemon 中的 thread，`answer` 在与发往 daemon 的 `send` 相同的身份验证条件下，通过 control socket 接入。Daemon 重放仍在等待的 approvals，每个 approval 标识对应的 tool call。tmag 回应与该 request 的调用相匹配的 approval（`Bash`、`write_stdin` 对应 command approval，`apply_patch` 对应 file change），待 daemon 确认解决后断开。
 
 Codex 的 `PermissionRequest` hook 不标识具体 call，因此 tmag 将请求关联到 agent 当时正在运行的该 tool 的唯一调用。如果有多个并发调用，则其中任一个都可能在请求批准，只能在 agent 内回应（`ambiguous`）。其他 tools（例如 MCP tools）的 approvals 也只能在 agent 内回应（`unsupported`）。
 
@@ -135,7 +178,7 @@ Pi 和 oh-my-pi 只能在 agent 内回应：Pi 的对话框属于打开它的 ex
 
 ## 中断
 
-`tmag interrupt` 中断 session 正在运行的 turn，或拒绝其正在等待的请求，从而结束该 turn。通过 pane 时，它按一次 Escape，检查条件与 `send` 相同，但要求 main agent 为 working 或 blocked；idle session 以 `idle` 拒绝。
+`tmag interrupt` 中断 session 正在运行的 turn，或拒绝其正在等待的请求，从而结束该 turn。通过 pane 时，它按一次 Escape，仅在 main agent 为 working 或 blocked 且其 pane 的 agent 占有终端时执行；idle session 以 `idle` 拒绝。
 
 这些 agents 在空输入框中连按两次 Escape 都会打开菜单，因此一次中断后，直到 agent 再次上报或经过 90 秒，都会拒绝再次中断。Codex 随后上报 `Interrupt`，Pi 和 oh-my-pi 上报被中止 turn 的结束，session 变为 idle。处于 blocked 的 Pi 或 oh-my-pi 收到 Escape 时会拒绝其对话框，并由 agent 自行决定 turn 是否继续，随后上报其结果。Claude Code 不上报，连 idle 通知也没有，因此 tmag 记录已投递的结果：`Halt` event 将 session 标记为 idle，请求标记为已拒绝。
 

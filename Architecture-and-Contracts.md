@@ -17,8 +17,10 @@
   an uninterruptible kernel operation cannot provide a hard real-time bound.
 - The binary lives in the plugin's TPM directory; session metadata and owner
   authorization have the separate locations listed in [Footprint](#footprint).
-  Agent integrations use each host's plugin manager. Prompts and agent output are never stored; `tmag read
-  --last` reads an agent's reply from its own transcript when asked.
+  Agent integrations use each host's plugin manager. Prompts and agent
+  output are never stored: a prompt sent through an inbox is written to the
+  agent's channel and kept nowhere, and `tmag read --last` reads an agent's
+  reply from its own transcript when asked.
 
 ## Machine contract
 
@@ -79,8 +81,9 @@ agent's own format (`claude-jsonl`, `codex-rollout`, or `pi-jsonl` for Pi and
 oh-my-pi's session files); tmag only says
 where it is, and the file may not exist before the first turn. `subagents`
 lists the session's running subagents. `capabilities` lists the verbs tmag
-can carry to the session (see [Control](CLI-Reference#control)); each still checks its
-gate when used. `requests` are the prompts it waits on (see
+can carry to the session (see [Control](CLI-Reference#control)); each still
+checks its gate when used, and an inbox it uses must be the session's
+recorded socket. `requests` are the prompts it waits on (see
 [Answering](CLI-Reference#answering)). A pane without `session` runs an agent tmag has no proof for.
 `caller` is who ran the command: its pane, and `by` the agent whose tool ran
 it, as in events.
@@ -103,7 +106,7 @@ for a session that ended, whatever the agent calls that, or one of:
 | --- | --- |
 | `Attach` | A pane (`pane`) started showing the session, by `evidence`. |
 | `Detach` | A pane (`pane`) stopped showing the session. |
-| `Send` | `tmag send` delivered a prompt `via` `pane` (then through `pane`) or `service`, `bytes` long. |
+| `Send` | `tmag send` delivered a prompt `via` `pane` (then through `pane`), `service` or `inbox`, `bytes` long. |
 | `Halt` | `tmag interrupt` delivered an interrupt `via` `pane` (then through `pane`) or `service`. For Claude Code it reports the session, now idle. |
 | `Answer` | `tmag answer` delivered a `decision` (`allow` or `deny`) on `request`, `via` `hook` or `service`. It reports the session: through the hook with the request closed, through the service before Codex reports what followed. |
 | `Exit` | The session's process exited without `SessionEnd`; the session is gone. |
@@ -165,6 +168,28 @@ interrupt or answer delivered but not logged, and does not claim it undone.
 
 A session record tmag cannot read is left out of views and reconciliation,
 and `tmag doctor` reports it; the session's next hook writes it anew.
+
+## Reaching an inbox
+
+`tmag send` hands a prompt to the session's own agent, never through a busy
+pane. Its channel is an inbox or, for a Codex daemon thread, the daemon's
+control socket; a person's prompt takes it while the session works, and an
+agent's takes it in any state, with the pane as an idle fallback. An inbox
+is a Unix socket the agent serves for messages: Claude Code's cross-session
+socket, or the one tmag's extension serves in Pi and oh-my-pi. The session's
+hooks record the socket and the process that serves it; `send` dials it and
+proves the peer is that process, still running with the same start time
+(`SO_PEERCRED` on Linux, `LOCAL_PEERPID` on macOS), and is refused `unbound`
+otherwise. Under the session's lock, an inbox the record no longer names is
+refused `changed`; the extension's request names the session it is for, and
+a process that now serves another refuses it `changed`, delivering nothing.
+A send racing a session switch in one Claude Code process may still reach the
+session that replaced the one it named: the socket belongs to the process,
+and tmag cannot close that race. The agent queues the prompt in any state,
+so an idle session starts a turn and a working one reads it at its next step.
+A `Send` event reports `via` `pane`, `service` or `inbox` and is logged before
+the write; only an explicit refusal proves nothing was delivered — any other
+error leaves that unknown. tmag keeps the prompt nowhere.
 
 ## Footprint
 

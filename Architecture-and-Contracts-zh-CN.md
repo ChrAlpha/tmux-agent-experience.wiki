@@ -6,7 +6,7 @@
 
 - tmux 是唯一的终端运行环境：无需 daemon、wrapper 或新的启动入口。可选的 HTTP endpoint 运行在你打开的 tmux window 中。
 - Agents 通过各自插件的 hooks 上报（Pi 和 oh-my-pi 中由 extension 运行 hook，且不等待其结束），采用 fail-open 机制：`tmag` 缺失或故障不会阻塞一个 turn。普通 CLI hook 的输入读取、发现、状态更新和维护工作共享从入口开始计算的预算。2.75 秒后开始协作式取消，在正常 OS 调度下于三秒触发 fail-open 进程退出。Answer-hook 的初始化使用独立的同类短预算，之后的 permission 等待有意延长；取消时关闭其拥有的 streams，并抑制迟到的决定输出。进程被挂起或处于不可中断的 kernel 操作时，无法保证硬实时上限。
-- Binary 位于插件的 TPM 目录；session 元数据和 owner 授权的独立位置见[文件与运行占用](#文件与运行占用)。Agent 接入通过各自宿主的 plugin manager 完成。tmag 不存储 prompts 或 agent 输出；仅在请求时，`tmag read --last` 才从 agent 自己的 transcript 读取回复。
+- Binary 位于插件的 TPM 目录；session 元数据和 owner 授权的独立位置见[文件与运行占用](#文件与运行占用)。Agent 接入通过各自宿主的 plugin manager 完成。tmag 不存储 prompts 或 agent 输出：经 inbox 送出的 prompt 写入 agent 自己的渠道，不保存在任何地方；仅在请求时，`tmag read --last` 才从 agent 自己的 transcript 读取回复。
 
 ## 机器可读协议
 
@@ -62,7 +62,7 @@
 
 `transcript` 是 agent 写入 session transcript 的位置，使用 agent 自己的格式（`claude-jsonl`、`codex-rollout`，或 Pi 和 oh-my-pi session 文件使用的 `pi-jsonl`）。tmag 仅报告路径，文件在第一个 turn 前可能尚不存在。`subagents` 列出 session 正在运行的 subagents。
 
-`capabilities` 列出 tmag 可投递给该 session 的操作，见[控制](CLI-Reference-zh-CN#控制)；每次使用仍会重新检查 gate。`requests` 是 session 正在等待回应的请求，见[回应请求](CLI-Reference-zh-CN#回应请求)。Pane 没有 `session` 字段，表示其中运行的 agent 与 session 之间缺少可证明的关联。
+`capabilities` 列出 tmag 可投递给该 session 的操作，见[控制](CLI-Reference-zh-CN#控制)；每次使用仍会重新检查 gate，使用 inbox 时还必须是 session 记录的 socket。`requests` 是 session 正在等待回应的请求，见[回应请求](CLI-Reference-zh-CN#回应请求)。Pane 没有 `session` 字段，表示其中运行的 agent 与 session 之间缺少可证明的关联。
 
 `caller` 表示命令调用者：所在 pane，以及在 agent tool 中调用时的 `by`，含义与 events 相同。
 
@@ -80,7 +80,7 @@ Events 包含 `seq`、`time`、`agent`、`session` 和 `event`。带有 `state` 
 | --- | --- |
 | `Attach` | Pane（`pane`）开始显示该 session，关联证据为 `evidence`。 |
 | `Detach` | Pane（`pane`）不再显示该 session。 |
-| `Send` | `tmag send` 通过 `via` 指定的渠道投递 prompt：`pane` 时附带对应 pane，或通过 `service`；长度为 `bytes`。 |
+| `Send` | `tmag send` 通过 `via` 指定的渠道投递 prompt：`pane` 时附带对应 pane，或通过 `service`、`inbox`；长度为 `bytes`。 |
 | `Halt` | `tmag interrupt` 通过 `pane` 或 `service` 投递中断。Claude Code 的 event 同时报告已变为 idle 的 session。 |
 | `Answer` | `tmag answer` 通过 `hook` 或 `service` 对 `request` 投递 `decision`（`allow` 或 `deny`）。通过 hook 时，event 报告已关闭请求的 session；通过 service 时，报告的是 Codex 上报后续行为之前的 session。 |
 | `Exit` | Session 进程未上报 `SessionEnd` 就退出；session 已结束。 |
@@ -104,6 +104,10 @@ Exit codes：`0` 成功、`1` 错误、`2` usage error、`3` 被 safety gate 拒
 Hook 接受的内容在读取处即有上限：长于任何合法路径的路径会被丢弃，名称和 id 截断到 256 字节；一个 session 最多保留 32 个待处理 prompts，64 个 requests、运行中的 calls 和 background tasks，以及 32 个 subagents。无论 agent 发送什么，session 的 record 及其 events 都保持很小。递交后的故障另行报告为已递交但未记入日志，不会声称已撤销操作。
 
 tmag 无法读取的 session record 不会出现在视图和 reconciliation 中，由 `tmag doctor` 报告；该 session 的下一个 hook 会重新写入它。
+
+## 送达 inbox
+
+`tmag send` 把 prompt 交给 session 自己的 agent，从不向忙碌的 pane 输入。它的渠道是 inbox，或 Codex daemon 的 control socket；用户的 prompt 在 session 工作时走这里，agent 的 prompt 在任何状态都走这里，仅以 pane 作为 idle 时的回退。Inbox 是 agent 为消息提供的 Unix socket：Claude Code 的 cross-session socket，或 tmag 的 extension 在 Pi 和 oh-my-pi 中提供的那个。Session 的 hooks 会记录该 socket 及提供它的进程；`send` 会连接它，并证明对端正是该进程，且仍以相同的启动时间运行（Linux 使用 `SO_PEERCRED`，macOS 使用 `LOCAL_PEERPID`），否则以 `unbound` 拒绝。在 session lock 下，record 已不再指向的 inbox 会以 `changed` 拒绝；extension 的请求会携带 session，若它已在服务另一个 session，会以 `changed` 拒绝且不投递任何内容。同一个 Claude Code 进程内发生 session 切换时，send 仍可能被送达替换原 session 的那个 session：socket 属于进程，tmag 无法消除这一竞态。无论状态如何，agent 都会把 prompt 排入自己的队列，因此 idle session 会启动一个 turn，working session 会在下一个步骤读到它。`Send` event 报告 `via` 为 `pane`、`service` 或 `inbox`，并在写入前记录；只有明确拒绝能证明什么都没投递，其他错误则使结果未知。tmag 不保存 prompt。
 
 ## 文件与运行占用
 

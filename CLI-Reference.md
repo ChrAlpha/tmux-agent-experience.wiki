@@ -21,6 +21,8 @@ work:3.0   %9    codex   unknown              -    -         ~/src/web
 $ tmag send 01a19fda --wait "Review the diff in HEAD and list risky changes"
 01a19fda idle
 $ tmag read 01a19fda --last    # the reply that ended its turn
+$ tmag send 01a19fda "The parser moved to internal/parse.go."
+sent to 01a19fda (%7) seq 43
 
 $ tmag interrupt 01a1          # stop the running turn
 $ tmag request 1787 3f9c2a01b6d4             # what an open request asks
@@ -73,9 +75,11 @@ so `tmag` never trusts `$TMUX_PANE`. A pane shows a session only on evidence:
 The attachment holds while the same agent process (pid and start time) runs
 in the pane and, for Codex, while its title shows the session. A Codex pane
 that shows one of the session's subagents stays attached with view
-`subagent`. Bells, `prefix + A`, the pane border and `send` act only on
-attached panes; tmux's displays cannot show doubt, so a guess is never shown
-as a fact. Thread names prove nothing: they come from prompts and repeat.
+`subagent`. Bells, `prefix + A` and the pane border act only on attached
+panes; a send typed into a pane needs one, while a person's working prompt
+or an agent's takes the session's own channel. tmux's displays cannot show
+doubt, so a guess is never shown as a fact. Thread names prove nothing: they
+come from prompts and repeat.
 
 For Codex in its shared daemon, turn on the `thread-id` title item once: run
 `/title` in Codex and select `thread-id`. Codex saves the choice in its own
@@ -96,19 +100,30 @@ prove, and so shows `unknown`; the session is listed on its own row.
 tmag carries a few verbs to a session, the same for every agent: `send` a
 prompt, `interrupt` a turn, `answer` a request. Each has one gate, and which
 channel carries it is tmag's business, chosen for the session's agent and
-runtime:
+runtime, who sends, and what the send asks for:
 
 | Session | `send` | `interrupt` | `answer` |
 | --- | --- | --- | --- |
-| Claude Code, terminal | pane | pane | hook |
-| Claude Code, background | — | — | hook |
+| Claude Code, terminal | pane while idle, inbox while working | pane | hook |
+| Claude Code, background | inbox (a person's `--wait` is unsupported) | — | hook |
 | Codex, daemon (`runtime: service`) | service | service | service |
-| Codex, `--no-daemon` | pane | pane | — |
-| Pi, oh-my-pi | pane | pane | — |
+| Codex, `--no-daemon` | pane while idle | pane | — |
+| Pi, oh-my-pi, terminal | pane while idle, inbox while working | pane | — |
+| Pi, oh-my-pi, serving a program | — | — | — |
+
+For `send`, a person's prompt is typed into the pane only while the session
+is idle and takes the session's own channel while it works. An agent's
+prompt always takes the session's own channel, whatever the state, with the
+pane as a fallback only while the session is idle and its inbox cannot be
+proven; that channel is Claude Code's inbox, tmag's extension in Pi and
+oh-my-pi, or the Codex daemon's control socket.
 
 A session's `capabilities` list the verbs some channel carries to it; a verb
-nothing carries is refused with `unsupported`. Every delivery reports its
-channel as `via`, in its output and its event.
+nothing carries is refused with `unsupported`. They follow from the agent
+and runtime alone, so `send` is listed before an agent's inbox is proven; the
+send itself still needs a proven channel, or a pane while the session is
+idle. Every delivery reports its channel as `via`, in its output and its
+event.
 
 ## Reading a reply
 
@@ -125,30 +140,71 @@ background sessions too. `--json` adds the session and the `turn`. Without
 
 ## Sending
 
-`tmag send` delivers a prompt to an idle session through the one pane that
-shows it, by `process` or `title-id`, when that pane's agent holds its
-terminal and shows the main agent. Right before typing it re-checks all of
-that under the pane's lock and then the session's. A busy session is refused
-rather than queued, so a turn's id always belongs to the prompt that started
-it; a suspended or backgrounded agent is refused, so a prompt never reaches
-the shell that took the terminal over; a Codex pane showing a subagent, which
-takes no input, is refused. A session shown by several panes needs a pane
-target.
+`tmag send <target> [--wait | --reply] [--timeout D] [--json] [text | -]`
+delivers a prompt now by default: an idle session starts a turn with it, and
+a working one reads it at its next step. `--reply` delivers the same way and
+asks the receiver to answer with `tmag reply` when it is done; it needs a
+caller whose session tmag proves. `--wait` asks for a turn of its own: the
+session must be idle, the prompt starts a turn, and the command waits until
+that turn ends or blocks on a request; `--timeout` (30 minutes by default)
+bounds that wait. `--wait` and `--reply` cannot be combined.
 
-Delivery is a bracketed paste followed by Enter. Control characters are
+Who sends decides which channel carries the prompt. A person's prompt keeps
+the person's authority: while the session is idle it is typed through the
+pane that shows it, by `process` or `title-id`, when that pane's agent holds
+its terminal and shows the main agent; a suspended or backgrounded agent, or
+a pane showing a subagent, is refused. While the session works, a person's
+prompt takes the session's own channel instead, so nothing is typed into a
+busy pane. An agent's prompt always takes the session's own channel,
+whatever the state, with the pane only as a fallback while the session is
+idle and its inbox cannot be proven. That channel is Claude Code's inbox,
+tmag's extension in Pi and oh-my-pi, or the Codex daemon's control socket.
+A Codex session run with `--no-daemon` has no channel but its pane, so it
+takes a prompt only while idle; a person's `--wait` cannot reach a Claude
+Code background session, which has no pane.
+
+The session must have nothing of tmag's unconfirmed. A `--wait` prompt is
+held until the agent starts its turn; an asynchronous prompt until the main
+agent reports again. While either mark stands another send is refused
+`busy`; both release after 15 seconds. A working session with no channel is
+refused `busy` rather than typed into. An agent's send to its own session
+is refused `self`, and a session that ends before the prompt is written is
+the error `ended`.
+
+A pane send is a bracketed paste followed by Enter. Control characters are
 removed first, so relayed text cannot end the paste early or press keys. A
 draft left in the agent's composer is joined to the prompt: neither agent has
-a key that clears a draft without side effects, so tmag does not try.
+a key that clears a draft without side effects, so tmag does not try. Hooks
+update a session under the same session lock, so the turn a prompt starts is
+always logged after its `Send` event.
 
-Hooks update a session under the same session lock, so the turn a prompt
-starts is always logged after its `Send` event. Further sends are refused
-until the agent's own hook confirms the turn by starting it, including after
-typing reported an error, since the prompt may have arrived all the same.
-`send --wait` waits until that turn ends or blocks on a request, and reports
-which; input that starts no turn, such as a slash command, releases the
-session after 15 seconds, and `send --wait` then reports `"started": false`.
+`send --wait` reports the state the session reached: `ID idle` when the turn
+is over, or `ID blocked (KIND)` when it stopped on a request. Input that
+starts no turn, such as a slash command, releases the session after 15
+seconds, and `send --wait` then reports `"started": false`. `wait` and `send
+--wait` end with error code `ended` when the session ends; a `--wait` that
+times out after delivery says the prompt was delivered and what became of it
+unknown, so run `tmag wait` again rather than sending it twice.
 
-`wait` and `send --wait` end with error code `ended` when the session ends.
+The `Send` event is logged before the prompt is written. An explicit refusal
+after the write proves nothing was delivered; any other error leaves whether
+the agent took the prompt unknown, and the error says so. A gate refusal
+exits `3`; a channel that took nothing, or an unknown outcome, exits `1` and
+says which.
+
+## Replying
+
+`tmag reply <target> [--timeout D] [--json] [text | -]` answers a prompt that
+asked for a reply, under the first line `[tmag] Reply from … Do not reply to
+it.` It delivers now through the asker's own channel — an inbox, or the Codex
+daemon's control socket — whatever the asker's state. A pane-only asker gets
+it typed into its pane while idle; while that asker is busy, `reply` retries
+until `--timeout` (one minute by default) on busy refusals alone. Only an
+agent whose session tmag proves can send a reply. A timeout exits `4` and
+says whether anything was delivered: a refusal or a channel that took nothing
+proves nothing was, so it may run again; any other error leaves the outcome
+unknown, and it must not be sent again. Output is `replied to ID (CHANNEL)
+seq N`, with the pane id when typed into a pane.
 
 ## Through the Codex daemon
 
@@ -157,14 +213,15 @@ control socket (`$CODEX_HOME/app-server-control/app-server-control.sock`),
 whether or not a pane shows it; its terminals show the turn as if typed.
 tmag connects for one command and leaves. It acts only when the socket's
 process is the one the thread's hooks run in, or an ancestor of it, and asks
-the daemon first whether the thread is idle (for `send`) or running (for
-`interrupt`). The daemon steers a running turn instead of refusing a prompt,
-so tmag's own idle gate stays: a prompt typed in a terminal at the same
-moment can still be merged into the same turn. The `Send` or `Halt` event is
-logged before the daemon is asked, since the daemon runs the turn's hooks
-before it answers. The first client to connect to a fresh daemon may be
-recorded as the originator of its later threads; tmag connects only to a
-daemon that already runs the thread.
+the daemon first: `send` without `--wait` takes a thread that is idle or
+active, `--wait` requires idle, and `interrupt` requires a running turn. The
+daemon joins a running turn instead of refusing a prompt, so a send without
+`--wait` takes the turn as it is; `--wait` keeps tmag's idle gate, so its
+prompt starts a turn of its own. The `Send` or `Halt` event is logged before
+the daemon is asked, since the daemon runs the turn's hooks before it
+answers. The first client to connect to a fresh daemon may be recorded as the
+originator of its later threads; tmag connects only to a daemon that already
+runs the thread.
 
 ## Answering
 
@@ -187,7 +244,7 @@ leaves without a word and the dialog alone decides. With `@tmag-answer`
 every agent.
 
 For a thread in Codex's daemon, `answer` joins the thread through the
-daemon's control socket, under the same proof as `send`. The daemon replays
+daemon's control socket, under the same proof as a `send` to the daemon. The daemon replays
 the approvals still waiting, each naming the tool call it is about, and tmag
 answers the one for the request's call (a command approval for `Bash` and
 `write_stdin`, a file change for `apply_patch`), then leaves once the daemon
@@ -222,8 +279,8 @@ network request reaches no hook, and can be answered only in the agent.
 
 `tmag interrupt` stops a session's running turn, or declines the prompt it is
 blocked on, which ends the turn too. Through a pane it presses Escape once,
-under the same gate as `send` except for the state: the main agent must be
-working or blocked, and an idle session is refused with `idle`. Escape twice
+only while the main agent is working or blocked, when its pane's agent holds
+the terminal: an idle session is refused with `idle`. Escape twice
 on an empty composer opens a menu in these agents, so after an interrupt
 another is refused until the agent reports again, or for 90 seconds. Codex
 then reports `Interrupt`, and Pi and oh-my-pi the end of the aborted turn,
