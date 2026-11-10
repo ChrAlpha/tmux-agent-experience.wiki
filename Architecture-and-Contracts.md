@@ -6,8 +6,9 @@
 
 - tmux stays the only terminal runtime: no daemon, no wrapper, no new entry
   point. The optional HTTP endpoint runs in a tmux window you open.
-- Agents report through their own plugin hooks, which fail open: a broken or
-  missing `tmag` never blocks a turn. An ordinary CLI hook shares one entry
+- Agents report through their own plugin hooks (in Pi and oh-my-pi, an
+  extension that runs the hook without waiting on it), which fail open: a
+  broken or missing `tmag` never blocks a turn. An ordinary CLI hook shares one entry
   budget across input, discovery, state changes and housekeeping. Cooperative
   cancellation begins after 2.75 seconds, with a fail-open process cutoff at
   three seconds under normal OS scheduling. Answer-hook setup has that short
@@ -71,8 +72,11 @@ Every JSON document carries `"schema": "tmag/v2"`.
 
 `runtime` is `terminal` for a session in its terminal's own agent process and
 `service` for one in a background service (the Codex daemon, Claude Code's
-supervisor). `transcript` is where the agent writes the session's transcript,
-in the agent's own format (`claude-jsonl` or `codex-rollout`); tmag only says
+supervisor, Pi or oh-my-pi running for a program: their rpc, json and print
+modes, which they report).
+`transcript` is where the agent writes the session's transcript, in the
+agent's own format (`claude-jsonl`, `codex-rollout`, or `pi-jsonl` for Pi and
+oh-my-pi's session files); tmag only says
 where it is, and the file may not exist before the first turn. `subagents`
 lists the session's running subagents. `capabilities` lists the verbs tmag
 can carry to the session (see [Control](CLI-Reference#control)); each still checks its
@@ -91,7 +95,9 @@ session's main agent and a subagent). Events carry `seq`, `time`, `agent`,
 `state`, `kind`, `turn`, `cwd`, `runtime`, `transcript`, `subagents`,
 `capabilities` and `requests` are
 then what the session is, and a field left out is empty. Every change to any
-of them is such an event. `event` is the hook's name, or one of:
+of them is such an event. `event` is the hook's name (for Pi and oh-my-pi,
+the agent's own name for the event tmag's extension reports), `SessionEnd`
+for a session that ended, whatever the agent calls that, or one of:
 
 | Event | Meaning |
 | --- | --- |
@@ -165,7 +171,7 @@ and `tmag doctor` reports it; the session's next hook writes it anew.
 | Piece | Where | Removed by |
 | --- | --- | --- |
 | tmux plugin and `tmag` | `$TMUX_PLUGIN_MANAGER_PATH/tmux-agent-experience/` | removing the `@plugin` line, then `prefix + alt + u` |
-| Agent plugins `tmag` and `tmag-peers` | each agent's plugin directory | the agent's plugin manager |
+| Agent plugins `tmag` and `tmag-peers` | each agent's plugin directory; for Pi and oh-my-pi, the tmux plugin's `plugins/pi` and `plugins/omp`, which they install by path | the agent's plugin manager, for Pi and oh-my-pi before the tmux plugin |
 | Pane state | `@tmag_*` pane options, gone with the pane | `tmag uninstall --purge` |
 | `tmag serve` | a tmux window, while you keep it open, and `@tmag_api_addr` while it runs | closing the window |
 | Owner credentials | `$XDG_STATE_HOME/tmag/auth/`, or `TMAG_AUTH_DIR`: metadata and verification digests | `tmag auth revoke`, or `tmag uninstall --purge` |

@@ -38,3 +38,13 @@ its existing recovery behavior; doctor does not certify a forensic history.
   closes, when the daemon unloads it.
 - A pane running `claude attach` cannot be proven to show its background
   session (see [Sessions and panes](CLI-Reference#sessions-and-panes)).
+- Pi and oh-my-pi have no hooks; tmag's extension reads the events of Pi
+  1.5.0 and oh-my-pi 18.18.6, which other releases may change. Their
+  packages come from the tmux plugin's directory: with a `tmag` installed
+  another way, `tmag setup` cannot connect them, and removing the tmux plugin
+  before them leaves the agents warning about a missing package.
+- A Pi session shows `blocked (question)` for any dialog an extension opens
+  during a turn, a permission gate included: Pi does not tell which it is.
+- Pi names its process `pi` in every mode. Run by another program in a pane,
+  an editor's say, it reports its mode and runs as a service, but the pane is
+  still listed as a `pi` pane that shows no session.

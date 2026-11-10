@@ -4,10 +4,10 @@
 
 A tmux plugin that knows what your coding agents are doing.
 
-Keep Claude Code and Codex in your usual panes. See who is working, waiting
-or done—and let agents discover each other, send work and read replies. A thin
-layer over the tmux workflow you already use, leaving agents to work out how
-to collaborate.
+Keep Claude Code, Codex, Pi and oh-my-pi in your usual panes. See who is
+working, waiting or done—and let agents discover each other, send work and
+read replies. A thin layer over the tmux workflow you already use, leaving
+agents to work out how to collaborate.
 
 ## Start here
 

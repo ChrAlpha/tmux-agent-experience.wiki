@@ -4,7 +4,7 @@
 
 让 tmux 知道你的 coding agents 正在做什么。
 
-照常在 tmux panes 中使用 Claude Code 和 Codex。看清谁在工作、等待回应或已经完成，也让 agents 发现彼此、发送任务并读取回复。只在熟悉的 tmux 工作流上加一层薄薄的连接，如何协作，交给 agents 自己发挥。
+照常在 tmux panes 中使用 Claude Code、Codex、Pi 和 oh-my-pi。看清谁在工作、等待回应或已经完成，也让 agents 发现彼此、发送任务并读取回复。只在熟悉的 tmux 工作流上加一层薄薄的连接，如何协作，交给 agents 自己发挥。
 
 ## 从这里开始
 

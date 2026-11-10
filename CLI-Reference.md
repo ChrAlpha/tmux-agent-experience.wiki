@@ -43,12 +43,13 @@ runs:
 | State | Meaning |
 | --- | --- |
 | `working` | A turn is running. Kind `background` means the main agent's turn ended while subagents or background tasks still run. |
-| `blocked` | The session waits for you. Kind `permission` (tool or network approval) or `question`. It stays blocked until every open prompt, from the agent or any of its subagents, is answered. A prompt closes once no call of the tool it asked about is still running in the agent that asked, once that agent's calls settle or the agent stops, or when the main agent's turn ends; a prompt of a subagent still running outlives that turn. A prompt known only from Claude's delayed permission notification, such as a sandboxed command's network request, names neither, and the next finished tool closes it. |
+| `blocked` | The session waits for you. Kind `permission` (tool or network approval) or `question` (also any dialog a Pi extension opens during a turn, and oh-my-pi's `ask` tool). It stays blocked until every open prompt, from the agent or any of its subagents, is answered. A prompt closes once no call of the tool it asked about is still running in the agent that asked, once that agent's calls settle or the agent stops, or when the main agent's turn ends; a prompt of a subagent still running outlives that turn. A prompt known only from Claude's delayed permission notification, such as a sandboxed command's network request, names neither, and the next finished tool closes it. |
 | `idle` | Waiting for the next prompt. Kind `error` after a failed turn. |
 | `unknown` | Reported by nothing yet. A pane shows `unknown` while its agent has not reported (startup, trust dialogs, plugin not installed) or tmag has no proof of the session it shows. |
 
-A session ends with its agent's `SessionEnd`, or when the process it runs in
-exits without one. Optional `last_hook_at` is the session's last hook contact
+A session ends with its agent's `SessionEnd` (in Pi and oh-my-pi, when it
+quits or switches to another session), or when the process it runs in exits
+without one. Optional `last_hook_at` is the session's last hook contact
 in JSON and `inspect`, independently of the state's `since`: its record keeps
 it, updated at most every ten seconds when nothing else changes, and an event
 carries it as of the change, but contact alone logs no event. Contact time
@@ -57,16 +58,16 @@ cleanup.
 
 ## Sessions and panes
 
-A session and the panes that show it are separate. A Claude Code session
-runs in its terminal's own process, and so does Codex started with
-`--no-daemon`; by default Codex runs every thread in a shared daemon, and
+A session and the panes that show it are separate. A Claude Code, Pi or
+oh-my-pi session runs in its terminal's own process, and so does Codex
+started with `--no-daemon`; by default Codex runs every thread in a shared daemon, and
 Claude Code runs background sessions under its supervisor. Their hooks then
 come from a process no terminal owns, with an environment that names no pane,
 so `tmag` never trusts `$TMUX_PANE`. A pane shows a session only on evidence:
 
 | Evidence | Proof |
 | --- | --- |
-| `process` | The session's hooks descend from the pane's own agent process. Claude Code, and Codex run with `--no-daemon`. |
+| `process` | The session's hooks descend from the pane's own agent process. Claude Code, Pi, oh-my-pi, and Codex run with `--no-daemon`. |
 | `title-id` | Codex: the pane's terminal title shows the thread id. |
 
 The attachment holds while the same agent process (pid and start time) runs
@@ -103,6 +104,7 @@ runtime:
 | Claude Code, background | — | — | hook |
 | Codex, daemon (`runtime: service`) | service | service | service |
 | Codex, `--no-daemon` | pane | pane | — |
+| Pi, oh-my-pi | pane | pane | — |
 
 A session's `capabilities` list the verbs some channel carries to it; a verb
 nothing carries is refused with `unsupported`. Every delivery reports its
@@ -112,8 +114,8 @@ channel as `via`, in its output and its event.
 
 `tmag read ID --last` prints the reply that ended a session's last turn,
 read from the agent's transcript at the moment of the call: the text of
-Claude Code's last assistant message, or Codex's `last_agent_message` of the
-turn's end. tmag keeps nothing of it. It reads only an idle session (`busy`
+Claude Code's last assistant message, Codex's `last_agent_message` of the
+turn's end, or the last assistant message of a Pi or oh-my-pi session file. tmag keeps nothing of it. It reads only an idle session (`busy`
 otherwise), and only the turn the session's hooks reported, waiting a few
 seconds for the agent to write that turn's end; a turn that ended without a
 reply, or a transcript that does not catch up, is the error `no_reply`. It
@@ -198,6 +200,11 @@ after its hooks have run, so no hook waits there. A Codex decision carries no
 message, and a Codex session run with `--no-daemon` can be answered only in
 the agent.
 
+Pi and oh-my-pi are answered only in the agent: a Pi dialog belongs to the
+extension that opened it, and oh-my-pi's approvals and `ask` tool to its own
+UI, which no channel reaches. tmag still reports them as requests, so `tmag
+inspect` and alerts show what the session waits on.
+
 `answer` checks under the session's lock that the request is still open.
 Through the hook it logs `Answer` once the hook has taken the decision, and
 the request closes with it: the event reports the session, working on if
@@ -217,8 +224,10 @@ network request reaches no hook, and can be answered only in the agent.
 blocked on, which ends the turn too. Through a pane it presses Escape once,
 under the same gate as `send` except for the state: the main agent must be
 working or blocked, and an idle session is refused with `idle`. Escape twice
-on an empty composer opens a menu in both agents, so after an interrupt
+on an empty composer opens a menu in these agents, so after an interrupt
 another is refused until the agent reports again, or for 90 seconds. Codex
-then reports `Interrupt` and the session is idle. Claude Code reports
+then reports `Interrupt`, and Pi and oh-my-pi the end of the aborted turn,
+and the session is idle. A blocked Pi or oh-my-pi declines its dialog on
+Escape and decides itself whether the turn goes on, which it reports. Claude Code reports
 nothing, not even its idle notification, so tmag records what it delivered:
 the `Halt` event reports the session idle, its prompts declined.

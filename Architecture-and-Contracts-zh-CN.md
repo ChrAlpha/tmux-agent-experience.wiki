@@ -5,7 +5,7 @@
 ## 设计保证
 
 - tmux 是唯一的终端运行环境：无需 daemon、wrapper 或新的启动入口。可选的 HTTP endpoint 运行在你打开的 tmux window 中。
-- Agents 通过各自插件的 hooks 上报，采用 fail-open 机制：`tmag` 缺失或故障不会阻塞一个 turn。普通 CLI hook 的输入读取、发现、状态更新和维护工作共享从入口开始计算的预算。2.75 秒后开始协作式取消，在正常 OS 调度下于三秒触发 fail-open 进程退出。Answer-hook 的初始化使用独立的同类短预算，之后的 permission 等待有意延长；取消时关闭其拥有的 streams，并抑制迟到的决定输出。进程被挂起或处于不可中断的 kernel 操作时，无法保证硬实时上限。
+- Agents 通过各自插件的 hooks 上报（Pi 和 oh-my-pi 中由 extension 运行 hook，且不等待其结束），采用 fail-open 机制：`tmag` 缺失或故障不会阻塞一个 turn。普通 CLI hook 的输入读取、发现、状态更新和维护工作共享从入口开始计算的预算。2.75 秒后开始协作式取消，在正常 OS 调度下于三秒触发 fail-open 进程退出。Answer-hook 的初始化使用独立的同类短预算，之后的 permission 等待有意延长；取消时关闭其拥有的 streams，并抑制迟到的决定输出。进程被挂起或处于不可中断的 kernel 操作时，无法保证硬实时上限。
 - Binary 位于插件的 TPM 目录；session 元数据和 owner 授权的独立位置见[文件与运行占用](#文件与运行占用)。Agent 接入通过各自宿主的 plugin manager 完成。tmag 不存储 prompts 或 agent 输出；仅在请求时，`tmag read --last` 才从 agent 自己的 transcript 读取回复。
 
 ## 机器可读协议
@@ -58,9 +58,9 @@
 }
 ```
 
-`runtime` 为 `terminal` 时，session 运行在终端自己的 agent 进程中；为 `service` 时，session 运行在后台 service 中（Codex daemon 或 Claude Code supervisor）。
+`runtime` 为 `terminal` 时，session 运行在终端自己的 agent 进程中；为 `service` 时，session 运行在后台 service 中（Codex daemon、Claude Code supervisor，或为程序而运行的 Pi 或 oh-my-pi：即它们自行上报的 rpc、json 和 print 模式）。
 
-`transcript` 是 agent 写入 session transcript 的位置，使用 agent 自己的格式（`claude-jsonl` 或 `codex-rollout`）。tmag 仅报告路径，文件在第一个 turn 前可能尚不存在。`subagents` 列出 session 正在运行的 subagents。
+`transcript` 是 agent 写入 session transcript 的位置，使用 agent 自己的格式（`claude-jsonl`、`codex-rollout`，或 Pi 和 oh-my-pi session 文件使用的 `pi-jsonl`）。tmag 仅报告路径，文件在第一个 turn 前可能尚不存在。`subagents` 列出 session 正在运行的 subagents。
 
 `capabilities` 列出 tmag 可投递给该 session 的操作，见[控制](CLI-Reference-zh-CN#控制)；每次使用仍会重新检查 gate。`requests` 是 session 正在等待回应的请求，见[回应请求](CLI-Reference-zh-CN#回应请求)。Pane 没有 `session` 字段，表示其中运行的 agent 与 session 之间缺少可证明的关联。
 
@@ -74,7 +74,7 @@
 
 Events 包含 `seq`、`time`、`agent`、`session` 和 `event`。带有 `state` 的 event 完整报告 session：此时 `state`、`kind`、`turn`、`cwd`、`runtime`、`transcript`、`subagents`、`capabilities` 和 `requests` 表示完整当前值，省略的字段视为空值。这些内容的每次变化都会产生此类 event。
 
-`event` 为 hook 名称，或以下值：
+`event` 为 hook 名称（对于 Pi 和 oh-my-pi，是 tmag extension 所上报事件在 agent 中的名称）；session 结束时为 `SessionEnd`，无论 agent 如何称呼这一事件；或以下值：
 
 | Event | 含义 |
 | --- | --- |
@@ -110,7 +110,7 @@ tmag 无法读取的 session record 不会出现在视图和 reconciliation 中�
 | 项目 | 位置 | 移除方式 |
 | --- | --- | --- |
 | tmux 插件及 `tmag` | `$TMUX_PLUGIN_MANAGER_PATH/tmux-agent-experience/`。 | 删除 `@plugin` 行，再按 `prefix + alt + u`。 |
-| Agent 插件 `tmag`、`tmag-peers` | 各 agent 的插件目录。 | 通过对应 agent 的 plugin manager。 |
+| Agent 插件 `tmag`、`tmag-peers` | 各 agent 的插件目录；Pi 和 oh-my-pi 则按路径安装 tmux 插件中的 `plugins/pi` 和 `plugins/omp`。 | 通过对应 agent 的 plugin manager；Pi 和 oh-my-pi 需先于 tmux 插件移除。 |
 | Pane 状态 | `@tmag_*` pane options，随 pane 消失。 | `tmag uninstall --purge`。 |
 | `tmag serve` | 你保持打开的 tmux window，运行时还有 `@tmag_api_addr`。 | 关闭 window。 |
 | Owner credentials | `$XDG_STATE_HOME/tmag/auth/` 或 `TMAG_AUTH_DIR`，仅元数据及验证 digest。 | `tmag auth revoke` 或 `tmag uninstall --purge`。 |

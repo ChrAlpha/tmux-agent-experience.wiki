@@ -35,21 +35,21 @@ $ tmag watch                   # JSON lines: a snapshot, then every change
 | 状态 | 含义 |
 | --- | --- |
 | `working` | 一个 turn 正在运行。Kind 为 `background` 表示 main agent 的 turn 已结束，但 subagents 或后台任务仍在运行。 |
-| `blocked` | Session 等待你回应。Kind 为 `permission`（tool 或网络批准）或 `question`。Agent 及其 subagents 的所有未决请求都回应后，才会离开 blocked。请求会在以下情况关闭：发起请求的 agent 已没有该 tool 的调用在运行；该 agent 的调用全部结束或 agent 停止；main agent 的 turn 结束。仍在运行的 subagent 发起的请求可超出 main turn 的生命周期。仅通过 Claude 延迟 permission 通知获知的请求（例如 sandboxed command 的网络请求）既不标识具体调用，也不标识发起的 subagent，由下一次 tool 完成来关闭。 |
+| `blocked` | Session 等待你回应。Kind 为 `permission`（tool 或网络批准）或 `question`（也包括 Pi extension 在 turn 期间打开的任何对话框，以及 oh-my-pi 的 `ask` tool）。Agent 及其 subagents 的所有未决请求都回应后，才会离开 blocked。请求会在以下情况关闭：发起请求的 agent 已没有该 tool 的调用在运行；该 agent 的调用全部结束或 agent 停止；main agent 的 turn 结束。仍在运行的 subagent 发起的请求可超出 main turn 的生命周期。仅通过 Claude 延迟 permission 通知获知的请求（例如 sandboxed command 的网络请求）既不标识具体调用，也不标识发起的 subagent，由下一次 tool 完成来关闭。 |
 | `idle` | 等待下一个 prompt。Turn 失败后 kind 为 `error`。 |
 | `unknown` | 尚无状态上报。Agent 尚未上报（启动、信任对话框、插件未安装），或 tmag 无法证明 pane 对应的 session 时，该 pane 显示 `unknown`。 |
 
-Session 在 agent 上报 `SessionEnd` 时结束；若承载它的进程未上报就退出，也视为结束。可选的 `last_hook_at` 是 session 最近一次 hook 联系的时间，出现在 JSON 和 `inspect` 中，独立于状态的 `since`：它保存在 record 中，在没有其他变化时最多每十秒更新一次；event 携带的是变更当时的值，仅有联系不会记录 event。联系时间不能证明状态是新的，也不授予控制权限或清理资格。
+Session 在 agent 上报 `SessionEnd` 时结束（Pi 和 oh-my-pi 中为退出或切换到另一个 session 时）；若承载它的进程未上报就退出，也视为结束。可选的 `last_hook_at` 是 session 最近一次 hook 联系的时间，出现在 JSON 和 `inspect` 中，独立于状态的 `since`：它保存在 record 中，在没有其他变化时最多每十秒更新一次；event 携带的是变更当时的值，仅有联系不会记录 event。联系时间不能证明状态是新的，也不授予控制权限或清理资格。
 
 ## Session 与 pane
 
-Session 与显示它的 panes 是分开的。Claude Code session 和通过 `--no-daemon` 启动的 Codex 运行在终端自己的 agent 进程中；默认 Codex 在共享 daemon 中运行所有 threads，Claude Code 则通过 supervisor 运行后台 sessions。
+Session 与显示它的 panes 是分开的。Claude Code、Pi、oh-my-pi session 和通过 `--no-daemon` 启动的 Codex 运行在终端自己的 agent 进程中；默认 Codex 在共享 daemon 中运行所有 threads，Claude Code 则通过 supervisor 运行后台 sessions。
 
 后两者的 hooks 来自不属于任何终端的进程，其环境也无法指明当前 pane，因此 `tmag` 从不信任 `$TMUX_PANE`。Pane 只有在具备以下证据时才关联 session：
 
 | Evidence | 证明方式 |
 | --- | --- |
-| `process` | Session hooks 是 pane 内 agent 进程的后代。适用于 Claude Code 和 `--no-daemon` 模式的 Codex。 |
+| `process` | Session hooks 是 pane 内 agent 进程的后代。适用于 Claude Code、Pi、oh-my-pi 和 `--no-daemon` 模式的 Codex。 |
 | `title-id` | Codex pane 的 terminal title 显示了 thread id。 |
 
 关联仅在同一个 agent 进程（pid 和启动时间均相同）继续运行于 pane 时有效；对于 Codex，还要求 title 继续显示该 session。Codex pane 显示该 session 的 subagent 时，关联仍保留，view 为 `subagent`。
@@ -75,12 +75,13 @@ tmag 为所有 agents 提供相同的控制命令：`send` 发送 prompt、`inte
 | Claude Code, background | — | — | hook |
 | Codex, daemon (`runtime: service`) | service | service | service |
 | Codex, `--no-daemon` | pane | pane | — |
+| Pi, oh-my-pi | pane | pane | — |
 
 Session 的 `capabilities` 列出存在可用投递渠道的操作。没有渠道可用时，以 `unsupported` 拒绝。每次投递的输出和 event 都通过 `via` 报告所用渠道。
 
 ## 读取回复
 
-`tmag read ID --last` 从 agent 的 transcript 中即时读取并打印该 session 最近一个 turn 结束时的回复：Claude Code 最后一条 assistant message 的文本，或 Codex turn 结束时的 `last_agent_message`。tmag 不保存这些内容。
+`tmag read ID --last` 从 agent 的 transcript 中即时读取并打印该 session 最近一个 turn 结束时的回复：Claude Code 最后一条 assistant message 的文本、Codex turn 结束时的 `last_agent_message`，或 Pi、oh-my-pi session 文件中的最后一条 assistant message。tmag 不保存这些内容。
 
 它只读取 idle session，否则返回 `busy`；只读取 hooks 上报的那个 turn，并会等待几秒，让 agent 写入 turn 结束记录。Turn 结束但没有回复，或 transcript 未及时更新时，返回 `no_reply`。
 
@@ -126,6 +127,8 @@ Codex 的 `PermissionRequest` hook 不标识具体 call，因此 tmag 将请求�
 
 Codex 在 hooks 结束后才显示对话框，因此没有 hook 在那里等待。Codex 的决定不携带 message；以 `--no-daemon` 运行的 Codex session 只能在 agent 内回应。
 
+Pi 和 oh-my-pi 只能在 agent 内回应：Pi 的对话框属于打开它的 extension，oh-my-pi 的 approvals 和 `ask` tool 属于它自己的 UI，没有任何渠道能够触及。tmag 仍将它们报告为 requests，因此 `tmag inspect` 和提醒会显示 session 正在等待什么。
+
 `answer` 在 session lock 下检查 request 是否仍打开。通过 hook 回应时，hook 接受决定后才记录 `Answer`，同时关闭 request；event 报告更新后的 session，若它是最后一个请求，session 会继续工作。通过 daemon 时，先记录 `Answer` 再发送决定，此时 session 仍为 blocked；等 Codex 上报后续行为（tool call 或 agent 继续执行）后才关闭 request。Codex 0.166 接受 `decline`，尽管其 approvals 未列出该选项。
 
 同时回应同一 request 时，一个会送达，另一个以 `changed` 拒绝。刚在终端中回应的 request 仍可能接受一个随后被 agent 忽略的决定；实际行为以接下来的 events 为准。Sandboxed command 的网络请求不会触发 hook，只能在 agent 内回应。
@@ -134,6 +137,6 @@ Codex 在 hooks 结束后才显示对话框，因此没有 hook 在那里等待�
 
 `tmag interrupt` 中断 session 正在运行的 turn，或拒绝其正在等待的请求，从而结束该 turn。通过 pane 时，它按一次 Escape，检查条件与 `send` 相同，但要求 main agent 为 working 或 blocked；idle session 以 `idle` 拒绝。
 
-两种 agents 在空输入框中连按两次 Escape 都会打开菜单，因此一次中断后，直到 agent 再次上报或经过 90 秒，都会拒绝再次中断。Codex 随后上报 `Interrupt`，session 变为 idle。Claude Code 不上报，连 idle 通知也没有，因此 tmag 记录已投递的结果：`Halt` event 将 session 标记为 idle，请求标记为已拒绝。
+这些 agents 在空输入框中连按两次 Escape 都会打开菜单，因此一次中断后，直到 agent 再次上报或经过 90 秒，都会拒绝再次中断。Codex 随后上报 `Interrupt`，Pi 和 oh-my-pi 上报被中止 turn 的结束，session 变为 idle。处于 blocked 的 Pi 或 oh-my-pi 收到 Escape 时会拒绝其对话框，并由 agent 自行决定 turn 是否继续，随后上报其结果。Claude Code 不上报，连 idle 通知也没有，因此 tmag 记录已投递的结果：`Halt` event 将 session 标记为 idle，请求标记为已拒绝。
 
 <!-- Translation source: CLI-Reference.md @ 696e7a9714f1bf00b6f1c903b4daecd8a724bc93 -->

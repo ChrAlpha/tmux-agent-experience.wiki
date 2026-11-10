@@ -6,8 +6,8 @@ Agents use the same verbs, run from their tools, and tmag tells who runs one
 the way it tells which pane shows a session: from the process table. A
 command whose ancestors include an agent's process is that agent's; its
 session is one of those the agent's process runs, named by the variable the
-agent sets for its tools (`CLAUDE_CODE_SESSION_ID`, `CODEX_THREAD_ID`), or
-the only one. The variable alone proves nothing, and when nothing tells which
+agent sets for its tools (`CLAUDE_CODE_SESSION_ID`, `CODEX_THREAD_ID`,
+`PI_SESSION_ID` in Pi and oh-my-pi), or the only one. The variable alone proves nothing, and when nothing tells which
 session it is, the agent is known and its session is not. `tmag list` marks
 the caller's own session, and `--json` reports the caller as `caller`.
 
@@ -32,9 +32,10 @@ prompt asks within the person's work, or, on its own, to settle a collision
 with a peer in the same repository: it leaves the peer's changes alone, tells
 the person, and prompts the peer only if it is idle and one short message
 settles it. What to do after a refusal or an error comes from tmag itself, on
-the line after it, starting with `next:`. In Claude Code the plugin puts `tmag` on the
-agent's `PATH`; in Codex the skill runs it from its own directory. Either way
-it is a launcher that runs the binary the agent's hooks run.
+the line after it, starting with `next:`. In Claude Code the plugin puts
+`tmag` on the agent's `PATH`; in Codex, Pi and oh-my-pi the skill runs it from
+its own directory. Either way it is a launcher that runs the binary the
+agent's hooks run.
 
 A prompt carries no sender of its own, so when an agent sends one, tmag
 writes its first line from the caller it proved: which agent and session sent

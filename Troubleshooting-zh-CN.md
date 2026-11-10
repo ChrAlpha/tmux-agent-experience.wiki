@@ -20,5 +20,8 @@
 - Codex thread 在第一个 prompt 前已存在，但 hooks 从该 prompt 才开始运行；此前 pane 显示为 `unknown`。
 - Codex daemon 在最后一个终端关闭后约一分钟卸载 thread，此时才上报 thread 结束。
 - 无法证明运行 `claude attach` 的 pane 对应哪个后台 session，见 [Session 与 pane](CLI-Reference-zh-CN#session-与-pane)。
+- Pi 和 oh-my-pi 没有 hooks；tmag 的 extension 读取 Pi 1.5.0 和 oh-my-pi 18.18.6 的 events，其他版本可能改变它们。它们的 packages 来自 tmux 插件的目录：若 `tmag` 以其他方式安装，`tmag setup` 无法接入它们；先于它们移除 tmux 插件，agents 会警告 package 缺失。
+- Pi session 中，extension 在 turn 期间打开的任何对话框（包括 permission gate）都会显示为 `blocked (question)`：Pi 不会告知是哪一种。
+- Pi 在所有模式下都把进程命名为 `pi`。由其他程序（例如编辑器）在 pane 中运行时，它会上报自己的模式并作为 service 运行，但该 pane 仍会列为一个未显示任何 session 的 `pi` pane。
 
 <!-- Translation source: Troubleshooting.md @ bf57986fe85b97e2b4c432fcd853fdbffb0f63c4 -->

@@ -5,14 +5,14 @@
 ## Requirements
 
 tmux 3.2 or newer on Linux or macOS (amd64 or arm64),
-[TPM](https://github.com/tmux-plugins/tpm), `curl`, and Claude Code
-and/or Codex.
+[TPM](https://github.com/tmux-plugins/tpm), `curl`, and any of Claude Code,
+Codex, Pi or oh-my-pi.
 
 ## Install
 
 ### Let your agent do it
 
-Paste this into Claude Code or Codex, running in a tmux pane:
+Paste this into your coding agent, running in a tmux pane:
 
 > Read https://raw.githubusercontent.com/ChrAlpha/tmux-agent-experience/main/SKILL.md and follow it to install or update tmag for the AI tool I am using.
 
@@ -42,11 +42,15 @@ the same procedure, readable by people. Use the same prompt to update.
    its age never authorizes stealing it. Keep old installers stopped while
    upgrading. Missing curl is reported; installation never builds from source.
 
-2. Press `prefix + M-a`. A popup shows the commands that connect Claude Code
-   and Codex through their own plugin managers, runs them once you confirm, and
+2. Press `prefix + M-a`. A popup shows the commands that connect the agents
+   you have through their own plugin managers, runs them once you confirm, and
    checks the result. Each agent gets two plugins: `tmag`, whose hooks report
    its state, and `tmag-peers`, a skill that teaches it to work with the other
    agents through tmag (see [Agents acting on agents](Agent-Collaboration)).
+   Pi and oh-my-pi have no hooks: their `tmag` is an extension that reports
+   instead. They install both as packages from the plugin's own directory
+   (`pi install`, `omp plugin install`), so the packages always match the
+   binary and update with the plugin.
 
 3. Start new agent sessions in tmux panes. In Codex, approve tmag's hooks with
    `/hooks`, and run `/title` once to turn on `thread-id` (see
@@ -68,10 +72,12 @@ run-shell ~/.tmux/plugins/tmux-agent-experience/tmag.tmux
 load. Then `prefix + M-a` brings the agent plugins to the same version. Codex
 holds an approval of hooks to the plugin version it was given for, so after
 each update it asks again: approve tmag's hooks with `/hooks` in a new Codex
-session.
+session. Pi's and oh-my-pi's packages update with the plugin; new sessions
+load them.
 
 ## Uninstall
 
-`tmag uninstall` prints the exact removal steps. To purge state, run
+`tmag uninstall` prints the exact removal steps. Remove Pi's and oh-my-pi's
+packages before the plugin, which they are installed from. To purge state, run
 `tmag uninstall --purge` while the binary is still installed. See
 [Footprint](Architecture-and-Contracts#footprint) for what is removed.
