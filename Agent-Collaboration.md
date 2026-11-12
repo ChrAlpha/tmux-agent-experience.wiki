@@ -42,7 +42,7 @@ window of its own, where the person can watch it and take it over, and works
 with it like any other peer:
 
 ```sh
-pane=$(tmux new-window -d -P -F '#{pane_id}' -c "$PWD" claude)
+pane=$(command tmux new-window -d -P -F '#{pane_id}' -c "$PWD" claude)
 tmag wait "$pane" --for idle --timeout 2m
 tmag send "$pane" --reply - <<'EOF'
 Review the parser in internal/parse.go and list the bugs you find.

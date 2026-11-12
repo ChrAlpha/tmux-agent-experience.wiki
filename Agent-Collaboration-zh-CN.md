@@ -17,7 +17,7 @@ Agent 需要先知道这些命令，才会使用它们。缺少相关说明时�
 用户要求的 peer 尚未运行时，agent 会在一个独立的 tmux window 中启动它——用户可以随时查看和接管——之后像对待其他 peer 一样与它协作：
 
 ```sh
-pane=$(tmux new-window -d -P -F '#{pane_id}' -c "$PWD" claude)
+pane=$(command tmux new-window -d -P -F '#{pane_id}' -c "$PWD" claude)
 tmag wait "$pane" --for idle --timeout 2m
 tmag send "$pane" --reply - <<'EOF'
 Review the parser in internal/parse.go and list the bugs you find.
