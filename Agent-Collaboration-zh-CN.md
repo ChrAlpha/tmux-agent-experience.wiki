@@ -43,4 +43,4 @@ Prompt 本身不带可信的发送者信息。因此 agent 发送 prompt 时，t
 
 `tmag reply` 写入 reply 行，并通过请求方自己的渠道——inbox，或 Codex daemon 的 control socket——立即送出，无论其状态如何。只有 pane 的请求方会在 idle 时通过其 pane 接收；该请求方忙碌时，`tmag reply` 仅针对 `busy` 拒绝重试，直到 `--timeout`（默认一分钟）。超时以 4 退出，并说明是否已投递：拒绝或渠道明确未接收都证明什么都没投递，可以再次运行；其他错误则结果未知，不得再次发送。只有 tmag 能证明其 session 身份的 agent，才可以发送 reply。
 
-<!-- Translation source: Agent-Collaboration.md @ f1ff3c33ec2b81158c759405d072b6300ebbab66 -->
+<!-- Translation source: Agent-Collaboration.md @ dd61ac3cff491db18d00714b060e00bac52ef5cf -->
