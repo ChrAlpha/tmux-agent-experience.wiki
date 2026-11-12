@@ -14,7 +14,7 @@
 
 ## 已知限制
 
-- Agent 第一次 hook 之前（启动、目录信任对话框等阶段）显示为 `unknown`。
+- Agent 第一次 hook 之前（启动、目录信任对话框等阶段）显示为 `unknown`；对其 pane 执行 `tmag wait` 会一直等到它上报。
 - Claude Code 不上报通过 Esc 中断的 turn，之后也可能不发送 idle 通知。因此，直接在终端中断的 session 可能一直显示 `working`，直到下一个 prompt；通过 `tmag interrupt` 中断则会立即变为 idle。
 - Codex title items 不是稳定接口。tmag 读取 Codex 0.166 的 `thread-id` 项：thread id 前 29 个字符加 `...`，可位于 title 任意位置。若后续 Codex 版本改变格式，Codex panes 将无法关联到 sessions；daemon 中存在 Codex sessions 却没有对应 panes 时，`tmag doctor` 会警告。
 - Codex thread 在第一个 prompt 前已存在，但 hooks 从该 prompt 才开始运行；此前 pane 显示为 `unknown`。

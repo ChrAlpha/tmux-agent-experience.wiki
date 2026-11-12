@@ -28,7 +28,7 @@ $ tmag wait 1787 --for idle    # block until the session is idle
 $ tmag watch                   # JSON lines: a snapshot, then every change
 ```
 
-每行对应一个运行 agent 的 pane，其后列出没有 pane 显示的 sessions，例如 Claude Code 后台 session。Target 可以是当前 tmux server 的 pane id `%N`、带 socket 名称（与 `tmux -L` 相同）或路径的 `SERVER:%N`，也可以是 session id，或至少 4 个字符的唯一前缀。
+每行对应一个运行 agent 的 pane，其后列出没有 pane 显示的 sessions，例如 Claude Code 后台 session。Target 可以是 session id 或至少 4 个字符的唯一前缀，也可以是 tmux 所称的 pane：当前 tmux server 上 tmux 接受的任何 target-pane（`%N`、`list` 打印的 `work:1.0`、window 名称、`{last}`），由 tmux 自己解析；或带 socket 名称（与 `tmux -L` 相同）或路径的 `SERVER:%N`，`list` 打印其他 server 的 pane 时即用此形式。对尚未显示 session 的 pane 执行 `wait`，会一直等到其中的 agent 显示出 session——刚在其中启动的 agent 从第一次 hook 起就会显示；在此之前，其他命令对该 pane 一律以 `unbound` 拒绝。
 
 ## 状态
 

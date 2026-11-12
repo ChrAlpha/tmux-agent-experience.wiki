@@ -33,9 +33,14 @@ $ tmag watch                   # JSON lines: a snapshot, then every change
 ```
 
 Each row is a pane running an agent, followed by sessions no pane shows,
-such as a Claude Code background session. A target is a pane id `%N` on the
-current tmux server, `SERVER:%N` with a socket name (as for `tmux -L`) or
-path, or a session id or a unique prefix of at least 4 characters.
+such as a Claude Code background session. A target is a session id or a
+unique prefix of at least 4 characters, or a pane as tmux names it: any
+target-pane tmux takes on the current server (`%N`, the `work:1.0` that `list`
+prints, a window name, `{last}`), which tmux itself resolves, or `SERVER:%N`
+with a socket name (as for `tmux -L`) or path, as `list` prints a pane of
+another server. `wait` on a pane that shows no session yet lasts until its
+agent shows one, as an agent started there a moment ago does from its first
+hook; until then the other verbs refuse the pane `unbound`.
 
 ## States
 

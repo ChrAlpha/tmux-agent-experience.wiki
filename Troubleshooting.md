@@ -22,7 +22,7 @@ its existing recovery behavior; doctor does not certify a forensic history.
 ## Known limitations
 
 - Before an agent's first hook (startup, folder-trust dialogs) it shows as
-  `unknown`.
+  `unknown`; `tmag wait` on its pane lasts until it reports.
 - Claude Code does not report a turn interrupted with Esc, and may not send its
   idle notification afterwards either: a session interrupted in its terminal
   shows `working` until its next prompt. One interrupted with `tmag interrupt`
