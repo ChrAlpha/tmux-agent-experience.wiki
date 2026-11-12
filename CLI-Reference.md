@@ -4,9 +4,7 @@
 
 Agent hooks find the plugin's binary on their own, and so do agents with the
 `tmag-peers` skill. To use `tmag` from a shell or a script, put the plugin's
-`bin` directory on your `PATH`, or install the released binary separately with
-`mise use -g github:ChrAlpha/tmux-agent-experience` or an archive from
-[Releases](https://github.com/ChrAlpha/tmux-agent-experience/releases).
+`bin` directory on your `PATH`.
 
 ## Use
 

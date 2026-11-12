@@ -2,7 +2,7 @@
 
 # CLI 参考
 
-Agent hooks 和装有 `tmag-peers` skill 的 agents 会自行找到插件的 binary。在 shell 或脚本中使用 `tmag` 时，将插件的 `bin` 目录加入 `PATH`；也可通过 `mise use -g github:ChrAlpha/tmux-agent-experience` 或 [Releases](https://github.com/ChrAlpha/tmux-agent-experience/releases) 中的 archive 单独安装已发布 binary。
+Agent hooks 和装有 `tmag-peers` skill 的 agents 会自行找到插件的 binary。在 shell 或脚本中使用 `tmag` 时，将插件的 `bin` 目录加入 `PATH`。
 
 ## 使用
 
