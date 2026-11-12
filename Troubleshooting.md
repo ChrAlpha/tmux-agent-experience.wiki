@@ -32,7 +32,7 @@ showing its thread. tmag changes neither.
   shows `working` until its next prompt. One interrupted with `tmag interrupt`
   is idle at once.
 - The Codex title items are not a stable interface. tmag reads the
-  `thread-id` item of Codex 0.166: the thread id's first 29 characters and
+  `thread-id` item of Codex 0.167: the thread id's first 29 characters and
   `...`, in any position. If a Codex release changes it, Codex panes stop
   showing their sessions; `tmag doctor` then warns while Codex sessions run in
   the daemon and no Codex pane shows one.
