@@ -125,7 +125,7 @@ tmag 无法读取的 session record 不会出现在视图和 reconciliation 中�
 
 一个 state directory 只保存一种布局的 tmag state。布局不同的 tmag 把 state 放在别处：默认目录以布局命名，因此升级会在旧 state 旁边重新开始，既不读取也不修改旧 state；sessions 会随 agents 的 hooks 上报重新出现。确认没有该布局的 tmag 再运行后，即可删除旧布局的目录。通过 `TMAG_STATE_DIR` 指定的目录只服务一种布局：跨布局升级时，请将其指向新的目录。
 
-Session record 先写入其 lock 对应的临时文件，再 rename 覆盖 record，因此读取方看到的总是完整的旧 record 或新 record。打开文件时不跟随 symlink；日志或 lock 文件若不是普通文件，操作会失败，而不会阻塞 hook。
+Session record 先写入其 lock 对应的临时文件，再 rename 覆盖 record，因此读取方看到的总是完整的旧 record 或新 record。State 目录归 tmag 独有；tmag 不防御其他程序对它的改动。
 
 Answer hook 在 `/tmp/tmag-<uid>` 下监听自己的 socket；与 tmux 对待自己的 socket 目录一样，只有该目录完全属于当前用户时 tmag 才会使用它。Socket 名称由 state directory 和 request 推导，hook 只回应指明其 request 的消息。连接被拒绝即证明 hook 已离开。Hook 无法监听时，仍由 agent 屏幕上的对话框处理。
 

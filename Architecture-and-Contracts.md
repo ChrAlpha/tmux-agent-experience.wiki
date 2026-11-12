@@ -214,9 +214,8 @@ old layout's directory once no tmag of that layout runs. A directory named by
 upgrading across layouts.
 
 A session record is written to the temporary of its lock and renamed over
-the record, so a reader sees one whole record or the other. Files are opened
-without following symlinks, and a log or lock file that is not a regular file
-fails rather than blocks a hook.
+the record, so a reader sees one whole record or the other. The state
+directory is tmag's own; tmag does not defend it against other programs.
 
 An answer hook listens on a socket of its own under `/tmp/tmag-<uid>`, a
 directory tmag uses only if it belongs to the user alone, as tmux does for
