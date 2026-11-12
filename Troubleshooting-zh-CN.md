@@ -12,6 +12,8 @@
 
 未完成的探测保持 unknown；历史失败本身不能证明当前仍有故障。日志验证沿用既有恢复行为，doctor 不提供历史取证完整性保证。
 
+doctor 还会指出会悄悄抵消 tmag 显示效果的 tmux 选项，并给出恢复它的配置行：`monitor-bell off` 会让提醒无法标记 window，`allow-set-title off`（tmux 3.5 及以上）会让 Codex pane 无法显示其 thread。tmag 不会修改这两个选项。
+
 ## 已知限制
 
 - Agent 第一次 hook 之前（启动、目录信任对话框等阶段）显示为 `unknown`；对其 pane 执行 `tmag wait` 会一直等到它上报。

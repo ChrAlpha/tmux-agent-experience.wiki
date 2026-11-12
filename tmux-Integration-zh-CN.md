@@ -2,7 +2,7 @@
 
 # tmux 集成
 
-- **提醒。** Agent 在你当前没有查看的 pane 中开始等待回应或完成一个 turn 时，所在 window 会出现 tmux bell 标记（`!`）。tmux 原有的 `prefix + M-n` / `M-p` 即可在这些 windows 间跳转。
+- **提醒。** Agent 在你当前没有查看的 pane 中开始等待回应或完成一个 turn 时，所在 window 会出现 tmux bell 标记（`!`），前提是 `monitor-bell` 为 on，即默认值。tmux 原有的 `prefix + M-n` / `M-p` 即可在这些 windows 间跳转。
 - **`prefix + A`** 跳到等待最久的 agent，先处理 blocked，再处理 idle。
 - **`prefix + a`** 打开运行 agents 的 pane 树，并显示状态。
 - **`#{tmag_status}`** 放在 `status-left` / `status-right` 中，显示 `2 blocked · 1 working`。

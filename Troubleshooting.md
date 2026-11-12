@@ -17,6 +17,10 @@ last hook contact from at most 32 directory entries, recent metadata-only hook
 failures and existing event-log validation. Incomplete probes remain unknown;
 historical failures alone do not establish current failure. Log validation keeps
 its existing recovery behavior; doctor does not certify a forensic history.
+It also names the tmux options that silently undo what tmag shows, with the
+line that restores each: `monitor-bell off` leaves alerts without a window
+flag, and `allow-set-title off` (tmux 3.5 and later) keeps a Codex pane from
+showing its thread. tmag changes neither.
 
 
 ## Known limitations

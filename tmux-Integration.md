@@ -3,7 +3,8 @@
 # tmux Integration
 
 - **Alerts.** When an agent starts waiting for you or finishes a turn in a pane
-  you are not looking at, its window gets tmux's bell flag (`!`).
+  you are not looking at, its window gets tmux's bell flag (`!`), with
+  `monitor-bell` on, as by default.
   `prefix + M-n` / `M-p` already jump between flagged windows.
 - **`prefix + A`** jumps to the agent that has waited longest: blocked ones
   first, then idle ones.
