@@ -36,11 +36,10 @@ the same procedure, readable by people. Use the same prompt to update.
    has a 10-second connection limit and a 25-second total transfer limit, with
    no retries. These are network limits; local tools, filesystems and an existing
    executable have no whole-attempt deadline. Installation stages inside `bin/`
-   and atomically replaces the executable only after checksum and version checks.
-   A busy or interrupted `bin/.install.lock` causes a visible failure. After all
-   installers have finished, inspect and recover that lock from your own terminal;
-   its age never authorizes stealing it. Keep old installers stopped while
-   upgrading. Missing curl is reported; installation never builds from source.
+   and atomically replaces the executable only after checksum and version checks:
+   installers that run at once each publish the same release, and one that was
+   interrupted leaves nothing that blocks the next. Missing curl is reported;
+   installation never builds from source.
 
 2. Press `prefix + M-a`. A popup shows the commands that connect the agents
    you have through their own plugin managers, runs them once you confirm, and

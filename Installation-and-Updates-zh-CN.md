@@ -28,7 +28,7 @@ Agent 会先征得你同意再修改 tmux 配置，随后安装插件、接入�
 
    版本检查在同一个后台安装任务中执行。两次 curl 下载各有 10 秒连接超时和 25 秒总传输超时，不重试。这些是网络超时；本地工具、文件系统及已有 executable 的运行不受整次安装的统一 deadline 约束。安装文件在 `bin/` 内暂存，checksum 和版本验证通过后才原子替换 executable。
 
-   `bin/.install.lock` 被占用或因中断而遗留时，会明确报错。等所有安装任务结束后，由你在自己的终端检查并恢复这个 lock；不能仅凭文件年龄抢占。升级期间应保持旧版安装任务停止。缺少 curl 会报错，安装过程不会回退到从源码构建。
+   同时运行的多个安装任务各自发布同一个 release；中途被打断的安装任务不会留下阻塞后续安装的东西。缺少 curl 会报错，安装过程不会回退到从源码构建。
 
 2. 按 `prefix + M-a`。弹窗展示通过已安装的各个 agent 自己的 plugin manager 接入的命令，经你确认后执行并检查结果。每个 agent 安装两个插件：`tmag` 通过 hooks 上报状态；`tmag-peers` 提供 skill，让 agent 知道如何通过 tmag 与其他 agents 协作，详见 [Agent 协作](Agent-Collaboration-zh-CN)。Pi 和 oh-my-pi 没有 hooks，它们的 `tmag` 是负责上报的 extension。两者都从插件自己的目录以 packages 形式安装（`pi install`、`omp plugin install`），因此 packages 始终与 binary 匹配，并随插件一起更新。
 
