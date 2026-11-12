@@ -27,4 +27,4 @@
 
 将 `@tmag-peers` 设为 `off` 后，再按 `prefix + M-a`，即可从 agents 的上下文中移除 tmag 的 skill。所有配置项都应放在 TPM 的 `run` 行之前。
 
-<!-- Translation source: tmux-Integration.md @ bf57986fe85b97e2b4c432fcd853fdbffb0f63c4 -->
+<!-- Translation source: tmux-Integration.md @ d501514623bc1421e6bd7cb5b14055781044714e -->

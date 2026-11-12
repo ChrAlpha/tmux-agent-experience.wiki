@@ -21,4 +21,4 @@
 
 这项本地通知策略不改变完整 event stream。投递渠道及客户端专属链接由配置的命令负责。
 
-<!-- Translation source: Notifications.md @ bf57986fe85b97e2b4c432fcd853fdbffb0f63c4 -->
+<!-- Translation source: Notifications.md @ db2f3a82da18defb74fa67b73768063feb5994e8 -->
