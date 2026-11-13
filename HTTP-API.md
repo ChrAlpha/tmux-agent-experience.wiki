@@ -47,5 +47,5 @@ credential. Proxy identity headers do not replace that credential. Independent
 web clients use explicitly allowed origins. A TLS-terminating reverse proxy
 also lists its public HTTPS origin, since the loopback listener itself uses HTTP.
 Tunnel accounts, deployment, UI assets and multi-machine aggregation belong to
-external clients. The extracted `tmag-client` repository owns the existing web
-client and command gateway; it consumes public contracts and releases separately.
+external clients. The `tmag-client` repository holds a web page for a phone,
+served beside `tmag serve`; it consumes public contracts and releases separately.
