@@ -19,6 +19,7 @@ work:3.0   %9    codex   unknown              -    -         ~/src/web
 $ tmag send 01a19fda --wait "Review the diff in HEAD and list risky changes"
 01a19fda idle
 $ tmag read 01a19fda --last    # the reply that ended its turn
+$ tmag read 01a19fda --turns 3 # its last turns: prompts and replies
 $ tmag send 01a19fda "The parser moved to internal/parse.go."
 sent to 01a19fda (%7) seq 43
 
@@ -128,7 +129,7 @@ send itself still needs a proven channel, or a pane while the session is
 idle. Every delivery reports its channel as `via`, in its output and its
 event.
 
-## Reading a reply
+## Reading a reply and turns
 
 `tmag read ID --last` prints the reply that ended a session's last turn,
 read from the agent's transcript at the moment of the call: the text of
@@ -139,7 +140,18 @@ seconds for the agent to write that turn's end; a turn that ended without a
 reply, or a transcript that does not catch up, is the error `no_reply`. It
 needs no pane, so it reads sessions in the Codex daemon and Claude Code's
 background sessions too. `--json` adds the session and the `turn`. Without
-`--last`, `read` prints the pane's recent text.
+`--last` or `--turns`, `read` prints the pane's recent text.
+
+`tmag read ID --turns N` prints a session's last turns, 1 to 20, oldest
+first, in any state: each turn's prompts, the one that started it and those
+that arrived while it ran, each quoted, then its reply. A turn's reply is the
+one `--last` reads once the turn ends; while it runs, what the transcript
+holds so far, and Codex writes it only at the end. A prompt the transcript
+says someone other than the person sent is marked with its sender, such as
+`(peer)` for another session's message or `(task)` for a background task's
+notice. Each text is cut at 16 KiB, and of a turn's prompts the first and
+the last nine are kept. tmag keeps nothing of it. `--json` gives the session and `turns`, each with
+its `id`, its `prompts` (`text`, and `from` when marked) and its `reply`.
 
 ## Sending
 

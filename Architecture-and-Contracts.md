@@ -19,8 +19,8 @@
   authorization have the separate locations listed in [Footprint](#footprint).
   Agent integrations use each host's plugin manager. Prompts and agent
   output are never stored: a prompt sent through an inbox is written to the
-  agent's channel and kept nowhere, and `tmag read --last` reads an agent's
-  reply from its own transcript when asked.
+  agent's channel and kept nowhere, and `tmag read --last` and `--turns` read
+  an agent's reply and turns from its own transcript when asked.
 
 ## Machine contract
 

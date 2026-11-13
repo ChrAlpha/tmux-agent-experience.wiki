@@ -17,6 +17,7 @@ work:3.0   %9    codex   unknown              -    -         ~/src/web
 $ tmag send 01a19fda --wait "Review the diff in HEAD and list risky changes"
 01a19fda idle
 $ tmag read 01a19fda --last    # the reply that ended its turn
+$ tmag read 01a19fda --turns 3 # its last turns: prompts and replies
 $ tmag send 01a19fda "The parser moved to internal/parse.go."
 sent to 01a19fda (%7) seq 43
 
@@ -84,13 +85,15 @@ tmag 为所有 agents 提供相同的控制命令：`send` 发送 prompt、`inte
 
 Session 的 `capabilities` 列出存在可用投递渠道的操作。没有渠道可用时，以 `unsupported` 拒绝。这些能力只由 agent 和 runtime 决定，因此即使 agent 的 inbox 尚不可证明，`send` 也会出现在列表中；实际 send 仍需要可证明的渠道，或在该 session idle 时使用 pane。每次投递的输出和 event 都通过 `via` 报告所用渠道。
 
-## 读取回复
+## 读取回复和 turns
 
 `tmag read ID --last` 从 agent 的 transcript 中即时读取并打印该 session 最近一个 turn 结束时的回复：Claude Code 最后一条 assistant message 的文本、Codex turn 结束时的 `last_agent_message`，或 Pi、oh-my-pi session 文件中的最后一条 assistant message。tmag 不保存这些内容。
 
 它只读取 idle session，否则返回 `busy`；只读取 hooks 上报的那个 turn，并会等待几秒，让 agent 写入 turn 结束记录。Turn 结束但没有回复，或 transcript 未及时更新时，返回 `no_reply`。
 
-此操作不需要 pane，因此同样适用于 Codex daemon 和 Claude Code 后台 sessions。`--json` 会附带 session 和 `turn`。不带 `--last` 时，`read` 打印 pane 的近期文本。
+此操作不需要 pane，因此同样适用于 Codex daemon 和 Claude Code 后台 sessions。`--json` 会附带 session 和 `turn`。不带 `--last` 或 `--turns` 时，`read` 打印 pane 的近期文本。
+
+`tmag read ID --turns N` 打印 session 最近的 1 到 20 个 turn，按时间先后排列，不论 session 处于什么状态。每个 turn 先列出它的 prompts（启动它的那条，以及运行期间到达的那些，每条都以引用格式显示），再列出它的回复。Turn 结束后，回复就是 `--last` 读到的那条；运行期间是 transcript 目前已写下的内容，Codex 只在 turn 结束时写入。Transcript 表明并非本人发送的 prompt 会标出发送者，例如 `(peer)` 表示另一个 session 的消息，`(task)` 表示后台任务的通知。每段文本截断到 16 KiB；一个 turn 的 prompts 只保留第一条和最后九条。tmag 不保存这些内容。`--json` 给出 session 和 `turns`，每个 turn 包含 `id`、`prompts`（`text`，被标记时还有 `from`）和 `reply`。
 
 ## 发送 prompt
 

@@ -6,7 +6,7 @@
 
 - tmux 是唯一的终端运行环境：无需 daemon、wrapper 或新的启动入口。可选的 HTTP endpoint 运行在你打开的 tmux window 中。
 - Agents 通过各自插件的 hooks 上报（Pi 和 oh-my-pi 中由 extension 运行 hook，且不等待其结束），采用 fail-open 机制：`tmag` 缺失或故障不会阻塞一个 turn。普通 CLI hook 的输入读取、发现、状态更新和维护工作共享从入口开始计算的预算。2.75 秒后开始协作式取消，在正常 OS 调度下于三秒触发 fail-open 进程退出。Answer-hook 的初始化使用独立的同类短预算，之后的 permission 等待有意延长；取消时关闭其拥有的 streams，并抑制迟到的决定输出。进程被挂起或处于不可中断的 kernel 操作时，无法保证硬实时上限。
-- Binary 位于插件的 TPM 目录；session 元数据和 owner 授权的独立位置见[文件与运行占用](#文件与运行占用)。Agent 接入通过各自宿主的 plugin manager 完成。tmag 不存储 prompts 或 agent 输出：经 inbox 送出的 prompt 写入 agent 自己的渠道，不保存在任何地方；仅在请求时，`tmag read --last` 才从 agent 自己的 transcript 读取回复。
+- Binary 位于插件的 TPM 目录；session 元数据和 owner 授权的独立位置见[文件与运行占用](#文件与运行占用)。Agent 接入通过各自宿主的 plugin manager 完成。tmag 不存储 prompts 或 agent 输出：经 inbox 送出的 prompt 写入 agent 自己的渠道，不保存在任何地方；仅在请求时，`tmag read --last` 和 `--turns` 才从 agent 自己的 transcript 读取回复和 turns。
 
 ## 机器可读协议
 
