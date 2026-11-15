@@ -24,4 +24,4 @@ Credentials 持久化在 `$XDG_STATE_HOME/tmag/auth/`，默认 `~/.local/state/t
 
 Tunnel 账户、部署、UI assets 和多机器聚合由外部客户端负责。`tmag-client` 仓库提供一个与 `tmag serve` 并排部署、供手机使用的网页，使用公开协议并独立发布。
 
-<!-- Translation source: HTTP-API.md @ acf4b3202ad1f3ef393114e03e850eeca0791c08 -->
+<!-- Translation source: HTTP-API.md @ e00ae5d1eb1258cacabd6ae4b5965608c693a3a4 -->
