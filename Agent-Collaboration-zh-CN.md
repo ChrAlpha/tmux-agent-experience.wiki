@@ -39,8 +39,10 @@ Prompt 本身不带可信的发送者信息。因此 agent 发送 prompt 时，t
 
 传给 `send` 或 `reply` 的 prompt 不能以 `[tmag]` 开头，否则是 usage error。因此，经 tmag 投递且第一行以该标记开头的 prompt，其发送者信息由 tmag 根据已证明的 agent 身份生成。用户发送的 prompt 不加这一行。装有 skill 的 agent 会将其视为同事的请求；对以 `No answer needed.` 结尾的第一行，会将其纳入考虑但不作回复；也不再回复一条 reply。这套保证只适用于 tmag 投递的 prompts；它不构成对其他输入方式的 security boundary。
 
-不带参数的 send 会通过 peer 自己的渠道——inbox，或 Codex daemon 的 control socket——立即送达，无论其状态如何：idle agent 会用它启动一个 turn，working agent 会在下一个步骤读到该 prompt。仅当 session idle 且无法证明其 inbox 时，才回退到 pane。按需要的回应方式选择：`tmag send ID -` 用于 peer 现在就该知道的事，会收到 `No answer needed.` 第一行；`send --reply` 用于长时间工作，回复稍后作为 prompt 到达；`send --wait` 用于简短问题，要求 peer 处于 idle，并启动一个属于它自己的 turn。Claude Code 会把每条 inbox 消息标记为来自另一个 session，并应用自己的 inbound 控制：绕过 permission prompts 的 session 会把已发送的 prompt 暂留给用户，除非其 `crossSessionInbound` 为 `accept`；tmag 只报告消息已写入。
+不带参数的 send 会通过 peer 自己的渠道——inbox，或 Codex daemon 的 control socket——立即送达，无论其状态如何：idle agent 会用它启动一个 turn，working agent 会在下一个步骤读到该 prompt。仅当 session idle 且无法证明其 inbox 时，才回退到 pane。按需要的回应方式选择：`tmag send ID -` 用于 peer 现在就该知道的事，会收到 `No answer needed.` 第一行；`send --reply` 用于长时间工作，回复稍后作为 prompt 到达；`send --wait` 用于简短问题，要求 peer 处于 idle，并启动一个属于它自己的 turn。
 
 `tmag reply` 写入 reply 行，并通过请求方自己的渠道——inbox，或 Codex daemon 的 control socket——立即送出，无论其状态如何。只有 pane 的请求方会在 idle 时通过其 pane 接收；该请求方忙碌时，`tmag reply` 仅针对 `busy` 拒绝重试，直到 `--timeout`（默认一分钟）。超时以 4 退出，并说明是否已投递：拒绝或渠道明确未接收都证明什么都没投递，可以再次运行；其他错误则结果未知，不得再次发送。只有 tmag 能证明其 session 身份的 agent，才可以发送 reply。
 
-<!-- Translation source: Agent-Collaboration.md @ dd61ac3cff491db18d00714b060e00bac52ef5cf -->
+Claude Code 会把每条 inbox 消息标记为来自另一个 session，并应用自己的 inbound 控制。tmag 在消息中声明发送方的 permission class：用户或 owner client 使用接收方自己的 class；agent 使用自己记录的 class（仅 `bypassPermissions` 为 `bypass`，其余为 `prompting`），无法证明时不声明。bypass 接收方会暂留未声明 bypass（`prompting` 或未知）的消息，除非其 `crossSessionInbound` 为 `accept`；tmag 仍报告消息已写入，并在确知接收方为 bypass 且未声明 bypass 时，在 stderr 输出 `the message waits for the person's approval in the receiver's pane`。消息还会携带 tmag 记录的接收方 session；若 Claude 在 `/clear` 或 `/resume` 后已不再服务该 session，帧会被丢弃；这种关闭与接受或暂留相同，因此 tmag 只报告帧已读取。
+
+<!-- Translation source: Agent-Collaboration.md @ 33dc04fa2ef1dc4aa94dd905fa431737c8a17534 -->

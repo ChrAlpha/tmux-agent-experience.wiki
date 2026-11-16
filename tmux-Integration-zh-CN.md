@@ -5,8 +5,8 @@
 - **提醒。** Agent 在你当前没有查看的 pane 中开始等待回应或完成一个 turn 时，所在 window 会出现 tmux bell 标记（`!`），前提是 `monitor-bell` 为 on，即默认值。tmux 原有的 `prefix + M-n` / `M-p` 即可在这些 windows 间跳转。
 - **`prefix + A`** 跳到等待最久的 agent，先处理 blocked，再处理 idle。
 - **`prefix + a`** 打开运行 agents 的 pane 树，并显示状态。
-- **`#{tmag_status}`** 放在 `status-left` / `status-right` 中，显示 `2 blocked · 1 working`。
-- **`#{E:@tmag-pane-status}`** 放在 `pane-border-format` 中，为每个 pane 显示标签，例如 `claude working`、`codex blocked permission`。
+- **`#{tmag_status}`** 放在 `status-left` / `status-right` 中，显示 `2 blocked · 1 working`。它是纯 tmux format：不启动进程，按 pane 计数而非 session，因此同一 session 显示在两个 pane 中会计算两次。Agent 退出后由 `remain-on-exit` 保留的 pane，或命令已变化的 pane，不算 live，也不会计入。
+- **`#{E:@tmag-pane-status}`** 放在 `pane-border-format` 中，为每个 live pane 显示标签，例如 `claude working`、`codex blocked permission`。
 
 ## 配置项
 
@@ -27,4 +27,4 @@
 
 将 `@tmag-peers` 设为 `off` 后，再按 `prefix + M-a`，即可从 agents 的上下文中移除 tmag 的 skill。所有配置项都应放在 TPM 的 `run` 行之前。
 
-<!-- Translation source: tmux-Integration.md @ d501514623bc1421e6bd7cb5b14055781044714e -->
+<!-- Translation source: tmux-Integration.md @ 33dc04fa2ef1dc4aa94dd905fa431737c8a17534 -->
