@@ -48,10 +48,17 @@ runs:
 
 | State | Meaning |
 | --- | --- |
-| `working` | A turn is running. Kind `background` means the main agent's turn ended while subagents or background tasks still run. |
+| `working` | A turn is running. Kind `background` means the main agent's turn ended while subagents or background tasks still run. Kind `compacting` means a compaction is in progress: a manual compaction of an idle session shows `working (compacting)` and returns it to idle when it finishes. |
 | `blocked` | The session waits for you. Kind `permission` (tool or network approval) or `question` (also any dialog a Pi extension opens during a turn, and oh-my-pi's `ask` tool). It stays blocked until every open prompt, from the agent or any of its subagents, is answered. A prompt closes once no call of the tool it asked about is still running in the agent that asked, once that agent's calls settle or the agent stops, or when the main agent's turn ends; a prompt of a subagent still running outlives that turn. A prompt known only from Claude's delayed permission notification, such as a sandboxed command's network request, names neither, and the next finished tool closes it. |
-| `idle` | Waiting for the next prompt. Kind `error` after a failed turn. |
+| `idle` | Waiting for the next prompt. Kind `error` after a failed turn; `inspect` and `--json` show its `reason`. |
 | `unknown` | Reported by nothing yet. A pane shows `unknown` while its agent has not reported (startup, trust dialogs, plugin not installed) or tmag has no proof of the session it shows. |
+
+Kinds are open: a client accepts one it does not know. A Claude turn that
+ends without a hook, as after Escape, is ended from Claude's own status file
+on the next `tmag list`, snapshot or control check: tmag logs `Idle` and
+applies the same idle transition as an interrupt. Only the file's `sessionId`,
+`status`, `statusUpdatedAt` and `procStart` are read; a missing, unreadable,
+foreign or malformed file changes nothing.
 
 A session ends with its agent's `SessionEnd` (in Pi and oh-my-pi, when it
 quits or switches to another session), or when the process it runs in exits
@@ -85,6 +92,20 @@ or an agent's takes the session's own channel. tmux's displays cannot show
 doubt, so a guess is never shown as a fact. Thread names prove nothing: they
 come from prompts and repeat.
 
+A process-proven attachment may leave one pane hint in the session's record:
+the pane and client process it was proven for. A later hook of that same
+client updates the hinted pane through one guarded tmux call, without listing
+panes or the process table; every Attach publishes a generation, and a failed
+guard, a changed attachment, or an attachment of the session on another server
+clears the hint and takes the full proof path.
+
+Hooks reconcile only on session start, end and switch (including Pi's and
+oh-my-pi's event names); tool hooks do not. Read paths still reconcile: `prune`,
+`status`, `jump`, the picker and the control gates make a full pass, while
+`list` and `watch` snapshots only apply a native idle transition. A pane
+retained by `remain-on-exit` after its agent exits, or one whose command
+changed, is not live and is neither shown nor counted.
+
 For Codex in its shared daemon, turn on the `thread-id` title item once: run
 `/title` in Codex and select `thread-id`. Codex saves the choice in its own
 configuration. Until then, Codex sessions are listed with their state, and
@@ -110,9 +131,9 @@ runtime, who sends, and what the send asks for:
 | --- | --- | --- | --- |
 | Claude Code, terminal | pane while idle, inbox while working | pane | hook |
 | Claude Code, background | inbox (a person's `--wait` is unsupported) | — | hook |
-| Codex, daemon (`runtime: service`) | service | service | service |
+| Codex, daemon (`runtime: service`) | service: `turn/start` when idle, `turn/steer` with the checked turn when active | service | service |
 | Codex, `--no-daemon` | pane while idle | pane | — |
-| Pi, oh-my-pi, terminal | pane while idle, inbox while working | pane | — |
+| Pi, oh-my-pi, terminal | pane while idle, inbox while working | Pi: inbox when proven, pane otherwise; oh-my-pi: pane, one Esc | — |
 | Pi, oh-my-pi, serving a program | — | — | — |
 
 For `send`, a person's prompt is typed into the pane only while the session
@@ -193,6 +214,15 @@ a key that clears a draft without side effects, so tmag does not try. Hooks
 update a session under the same session lock, so the turn a prompt starts is
 always logged after its `Send` event.
 
+When the receiver is a Claude Code session that bypasses permission prompts
+and the message attests no bypass (an agent whose recorded class is
+`prompting`, or unknown), Claude holds it for the person. tmag still reports
+the delivery as written and prints
+`the message waits for the person's approval in the receiver's pane` on
+stderr: after the delivery line for `send` and `reply`, or before it waits for
+`send --wait`. A person's or owner client's message attests the receiver's own
+class and is not held for that reason.
+
 `send --wait` reports the state the session reached: `ID idle` when the turn
 is over, or `ID blocked (KIND)` when it stopped on a request. Input that
 starts no turn, such as a slash command, releases the session after 15
@@ -229,12 +259,14 @@ whether or not a pane shows it; its terminals show the turn as if typed.
 tmag connects for one command and leaves. It acts only when the socket's
 process is the one the thread's hooks run in, or an ancestor of it, and asks
 the daemon first: `send` without `--wait` takes a thread that is idle or
-active, `--wait` requires idle, and `interrupt` requires a running turn. The
-daemon joins a running turn instead of refusing a prompt, so a send without
-`--wait` takes the turn as it is; `--wait` keeps tmag's idle gate, so its
-prompt starts a turn of its own. The `Send` or `Halt` event is logged before
-the daemon is asked, since the daemon runs the turn's hooks before it
-answers. The first client to connect to a fresh daemon may be recorded as the
+active, `--wait` requires idle, and `interrupt` requires a running turn. On an
+active thread, a send without `--wait` uses `turn/steer` with
+`expectedTurnId` set to the turn tmag checked, so the daemon takes it only
+while that is still the active turn; a mismatch is refused `changed` and
+nothing is delivered. An idle thread keeps `turn/start`. `--wait` keeps tmag's
+idle gate, so its prompt starts a turn of its own. The `Send` or `Halt` event
+is logged before the daemon is asked, since the daemon runs the turn's hooks
+before it answers. The first client to connect to a fresh daemon may be recorded as the
 originator of its later threads; tmag connects only to a daemon that already
 runs the thread.
 
@@ -293,13 +325,18 @@ network request reaches no hook, and can be answered only in the agent.
 ## Interrupting
 
 `tmag interrupt` stops a session's running turn, or declines the prompt it is
-blocked on, which ends the turn too. Through a pane it presses Escape once,
-only while the main agent is working or blocked, when its pane's agent holds
-the terminal: an idle session is refused with `idle`. Escape twice
-on an empty composer opens a menu in these agents, so after an interrupt
-another is refused until the agent reports again, or for 90 seconds. Codex
-then reports `Interrupt`, and Pi and oh-my-pi the end of the aborted turn,
-and the session is idle. A blocked Pi or oh-my-pi declines its dialog on
-Escape and decides itself whether the turn goes on, which it reports. Claude Code reports
-nothing, not even its idle notification, so tmag records what it delivered:
-the `Halt` event reports the session idle, its prompts declined.
+blocked on, which ends the turn too. For Claude Code and oh-my-pi it presses
+Escape once through a pane, only while the main agent is working or blocked,
+when its pane's agent holds the terminal: an idle session is refused with
+`idle`. For Pi whose extension serves its inbox, tmag sends an interrupt
+request to that proven inbox instead; the extension checks the live session,
+refuses an idle one with `idle`, and calls `ctx.abort()` on the running turn,
+a dialog layer included. Without a proven inbox, Pi falls back to Escape in
+its pane. Escape twice on an empty composer opens a menu in these agents, so
+after an interrupt another is refused until the agent reports again, or for 90
+seconds. Codex then reports `Interrupt`, and Pi and oh-my-pi the end of the
+aborted turn, and the session is idle. A blocked Pi or oh-my-pi declines its
+dialog on Escape and decides itself whether the turn goes on, which it
+reports. Claude Code reports nothing, not even its idle notification, so tmag
+records what it delivered: the `Halt` event reports the session idle, its
+prompts declined.

@@ -10,8 +10,11 @@
   first, then idle ones.
 - **`prefix + a`** opens a tree of the panes running agents, with their state.
 - **`#{tmag_status}`** in `status-left` / `status-right` shows
-  `2 blocked · 1 working`.
-- **`#{E:@tmag-pane-status}`** in `pane-border-format` labels each pane
+  `2 blocked · 1 working`. It is a pure tmux format: it starts no process and
+  counts live panes, not sessions, so a session shown in two panes counts
+  twice. A pane retained by `remain-on-exit` after its agent exits, or one
+  whose command changed, is not live and does not count.
+- **`#{E:@tmag-pane-status}`** in `pane-border-format` labels each live pane
   (`claude working`, `codex blocked permission`).
 
 ## Options

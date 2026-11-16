@@ -86,11 +86,7 @@ The pane is only the fallback while the session is idle and its inbox cannot
 be proven. Choose the response you need: `tmag send ID -` for what a peer
 should know now, which gets the line `No answer needed.`; `send --reply` for
 long work, whose answer arrives later as a prompt; `send --wait` for a short
-question, which needs the peer idle and starts a turn of its own. Claude Code
-labels every inbox message as from another session and applies its own
-inbound controls: a session that bypasses permission prompts holds a sent
-prompt for its person unless its `crossSessionInbound` is `accept`, and tmag
-reports only that it wrote the message.
+question, which needs the peer idle and starts a turn of its own.
 
 `tmag reply` writes the reply line and delivers now through the asker's own
 channel — an inbox, or the Codex daemon's control socket — whatever its
@@ -101,3 +97,17 @@ delivered: a refusal or a channel that took nothing proves nothing was, so
 it may run again; any other error leaves the outcome unknown, and it must not
 be sent again. Only an agent whose session tmag proves can send a reply or
 ask for one.
+
+Claude Code labels every inbox message as from another session and applies
+its own inbound controls. tmag attests the sender's permission class in the
+message: a person or owner client speaks with the receiver's class; an agent
+uses its own recorded class (`bypass` only for `bypassPermissions`,
+`prompting` otherwise), and none when tmag cannot prove one. A bypass receiver
+holds a message that attests no bypass (`prompting` or unknown) unless its
+`crossSessionInbound` is `accept`; tmag reports the message as written and,
+when it knows the receiver is bypass and no bypass was attested, prints
+`the message waits for the person's approval in the receiver's pane` on stderr.
+The message also names the receiver session tmag recorded, so a frame for a
+session Claude no longer serves (after `/clear` or `/resume`) is dropped; that
+close looks the same as acceptance or a hold, so tmag reports only that the
+frame was read.

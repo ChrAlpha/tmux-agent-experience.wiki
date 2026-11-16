@@ -13,10 +13,13 @@ never command output or hook input. A serialized append/rotation keeps the log a
 256 KiB; older raw entries survive only until rotation and doctor redacts them.
 `tmag doctor` uses one two-second diagnostic budget, bounded host output and
 owned helper cleanup. It reports the first current metadata fault and location,
-last hook contact from at most 32 directory entries, recent metadata-only hook
-failures and existing event-log validation. Incomplete probes remain unknown;
-historical failures alone do not establish current failure. Log validation keeps
-its existing recovery behavior; doctor does not certify a forensic history.
+last hook contact from at most 32 directory entries, the fixed categories in
+`hook.log` over the last 24 hours, and existing event-log validation. Incomplete
+probes remain unknown. `timeout` and `slow` entries make the hooks check warn;
+other categories, including `failed`, `canceled`, `records_unavailable`,
+`limited` and legacy lines, are counted without failing it, because historical
+failures alone do not establish current failure. Log validation keeps its
+existing recovery behavior; doctor does not certify a forensic history.
 It also names the tmux options that silently undo what tmag shows, with the
 line that restores each: `monitor-bell off` leaves alerts without a window
 flag, and `allow-set-title off` (tmux 3.5 and later) keeps a Codex pane from
@@ -29,8 +32,10 @@ showing its thread. tmag changes neither.
   `unknown`; `tmag wait` on its pane lasts until it reports.
 - Claude Code does not report a turn interrupted with Esc, and may not send its
   idle notification afterwards either: a session interrupted in its terminal
-  shows `working` until its next prompt. One interrupted with `tmag interrupt`
-  is idle at once.
+  may show `working` until its next prompt. Where Claude's status file proves
+  the turn over, the next `tmag list`, snapshot or control check applies an
+  `Idle` event and shows it idle instead. One interrupted with
+  `tmag interrupt` is idle at once.
 - The Codex title items are not a stable interface. tmag reads the
   `thread-id` item of Codex 0.167: the thread id's first 29 characters and
   `...`, in any position. If a Codex release changes it, Codex panes stop

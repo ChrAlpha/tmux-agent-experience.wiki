@@ -80,7 +80,11 @@ modes, which they report).
 agent's own format (`claude-jsonl`, `codex-rollout`, or `pi-jsonl` for Pi and
 oh-my-pi's session files); tmag only says
 where it is, and the file may not exist before the first turn. `subagents`
-lists the session's running subagents. `capabilities` lists the verbs tmag
+lists the session's running subagents. A session that failed a turn has
+`reason`, why it ended, with kind `error`. Kinds are open: a client accepts one
+it does not know. tmag adds `compacting` while Claude Code, Codex or Pi
+compacts a working turn; a manual compaction of an idle session shows
+`working (compacting)` and returns it to idle. `capabilities` lists the verbs tmag
 can carry to the session (see [Control](CLI-Reference#control)); each still
 checks its gate when used, and an inbox it uses must be the session's
 recorded socket. `requests` are the prompts it waits on (see
@@ -95,9 +99,9 @@ it, as in events.
 or exits in a pane, a pane moves or closes, a pane switches between a
 session's main agent and a subagent). Events carry `seq`, `time`, `agent`,
 `session` and `event`. An event with `state` reports the session in full:
-`state`, `kind`, `turn`, `cwd`, `runtime`, `transcript`, `subagents`,
-`capabilities` and `requests` are
-then what the session is, and a field left out is empty. Every change to any
+`state`, `kind`, `reason`, `turn`, `cwd`, `runtime`, `transcript`,
+`subagents`, `capabilities` and `requests` are then what the session is, and a
+field left out is empty. Every change to any
 of them is such an event. `event` is the hook's name (for Pi and oh-my-pi,
 the agent's own name for the event tmag's extension reports), `SessionEnd`
 for a session that ended, whatever the agent calls that, or one of:
@@ -107,9 +111,14 @@ for a session that ended, whatever the agent calls that, or one of:
 | `Attach` | A pane (`pane`) started showing the session, by `evidence`. |
 | `Detach` | A pane (`pane`) stopped showing the session. |
 | `Send` | `tmag send` delivered a prompt `via` `pane` (then through `pane`), `service` or `inbox`, `bytes` long. |
-| `Halt` | `tmag interrupt` delivered an interrupt `via` `pane` (then through `pane`) or `service`. For Claude Code it reports the session, now idle. |
+| `Halt` | `tmag interrupt` delivered an interrupt `via` `pane` (then through `pane`), `service` or `inbox`. For Claude Code it reports the session, now idle. |
 | `Answer` | `tmag answer` delivered a `decision` (`allow` or `deny`) on `request`, `via` `hook` or `service`. It reports the session: through the hook with the request closed, through the service before Codex reports what followed. |
+| `Idle` | A Claude turn that its native status file proved over while no hook did; reports the session idle. |
 | `Exit` | The session's process exited without `SessionEnd`; the session is gone. |
+
+`Idle` reads only `sessionId`, `status`, `statusUpdatedAt` and `procStart` from
+the status file a Claude hook recorded; a missing, unreadable, foreign or
+malformed file changes nothing.
 
 `Send`, `Halt` and `Answer` carry `from`, the pane the command ran in, and
 `by`, the agent whose tool ran it (`agent`, and `session` and `subagent` when
@@ -169,6 +178,28 @@ interrupt or answer delivered but not logged, and does not claim it undone.
 A session record tmag cannot read is left out of views and reconciliation,
 and `tmag doctor` reports it; the session's next hook writes it anew.
 
+## Panes and reconciliation
+
+A pane shows a session only on proof: process ancestry, or Codex's `thread-id`
+title item. A process-proven attachment may leave one pane hint in the
+session's record, naming the pane and client process it was proven for. A
+later hook of that client updates the hinted pane through one guarded tmux
+call, without listing panes or the process table; every Attach publishes a
+generation, a failed guard or a changed attachment clears the hint, and an
+attachment of the session on another server also clears it. The hook then
+takes the full proof path.
+
+Hooks reconcile only on session start, end and switch, including Pi's and
+oh-my-pi's event names. Read paths still reconcile: `prune`, `status`, `jump`, the picker
+and the control gates make a full pass; `list` and `watch` snapshots apply only
+a native Claude idle transition. A full pass re-reads the process table after
+the panes it judges, so a newer attachment is never detached on older evidence.
+
+The pane options' live predicate requires the pane's current command to equal
+`@tmag_cmd` and the pane not to be dead (`pane_dead` false). A pane retained by
+`remain-on-exit` after its agent exits, or one whose command changed, shows
+nothing and is not counted by `#{tmag_status}`.
+
 ## Reaching an inbox
 
 `tmag send` hands a prompt to the session's own agent, never through a busy
@@ -183,13 +214,30 @@ proves the peer is that process, still running with the same start time
 otherwise. Under the session's lock, an inbox the record no longer names is
 refused `changed`; the extension's request names the session it is for, and
 a process that now serves another refuses it `changed`, delivering nothing.
-A send racing a session switch in one Claude Code process may still reach the
-session that replaced the one it named: the socket belongs to the process,
-and tmag cannot close that race. The agent queues the prompt in any state,
-so an idle session starts a turn and a working one reads it at its next step.
-A `Send` event reports `via` `pane`, `service` or `inbox` and is logged before
-the write; only an explicit refusal proves nothing was delivered — any other
-error leaves that unknown. tmag keeps the prompt nowhere.
+
+A Claude message attests the sender's permission class in its envelope's
+`from-mode`: a person or owner client speaks with the receiver's own class, an
+agent with its own recorded class (`bypass` for `bypassPermissions`,
+`prompting` otherwise), and neither when tmag cannot prove one. The message
+line also names the receiver session tmag recorded. Claude silently drops a
+frame whose `session_id` does not match the session its process serves after
+`/clear` or `/resume`; that close looks the same as acceptance or a hold, so
+tmag reports the frame read, never that the session took it. A bypass receiver
+holds a message that attests no bypass; tmag reports the delivery as written
+and, when it knows the receiver is bypass and no bypass was attested, says the
+message waits for the person's approval in the receiver's pane.
+
+The agent queues the prompt in any state, so an idle session starts a turn and
+a working one reads it at its next step. A `Send` event reports `via` `pane`,
+`service` or `inbox` and is logged before the write; only an explicit refusal
+proves nothing was delivered — any other error leaves that unknown. tmag keeps
+the prompt nowhere.
+
+The same extension socket carries an interrupt for Pi:
+`{"interrupt":true,"session":ID}`. The extension checks the live session,
+refuses `changed` for another session, `idle` for a session with no running
+turn, and `unsupported` when it serves no abort; the `Halt` event then reports
+`via` `inbox`. oh-my-pi has no such abort and keeps the pane's Escape.
 
 ## Footprint
 
