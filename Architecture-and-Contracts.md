@@ -88,7 +88,12 @@ compacts a working turn; a manual compaction of an idle session shows
 can carry to the session (see [Control](CLI-Reference#control)); each still
 checks its gate when used, and an inbox it uses must be the session's
 recorded socket. `requests` are the prompts it waits on (see
-[Answering](CLI-Reference#answering)). A pane without `session` runs an agent tmag has no proof for.
+[Answering](CLI-Reference#answering)). `owes` are the answers the session
+owes agents that asked it with `send --reply` (`kind` `reply`) or `send
+--wait` (`final`), oldest first: each names its asker in `to` (`agent` and
+`session`), its `depth`, the `turn` a final ask started once the session
+reported it, and `since` (see [Asks and answers](Agent-Collaboration#asks-and-answers)).
+A pane without `session` runs an agent tmag has no proof for.
 `caller` is who ran the command: its pane, and `by` the agent whose tool ran
 it, as in events.
 
@@ -100,8 +105,8 @@ or exits in a pane, a pane moves or closes, a pane switches between a
 session's main agent and a subagent). Events carry `seq`, `time`, `agent`,
 `session` and `event`. An event with `state` reports the session in full:
 `state`, `kind`, `reason`, `turn`, `cwd`, `runtime`, `transcript`,
-`subagents`, `capabilities` and `requests` are then what the session is, and a
-field left out is empty. Every change to any
+`subagents`, `capabilities`, `requests` and `owes` are then what the session
+is, and a field left out is empty. Every change to any
 of them is such an event. `event` is the hook's name (for Pi and oh-my-pi,
 the agent's own name for the event tmag's extension reports), `SessionEnd`
 for a session that ended, whatever the agent calls that, or one of:
@@ -110,17 +115,22 @@ for a session that ended, whatever the agent calls that, or one of:
 | --- | --- |
 | `Attach` | A pane (`pane`) started showing the session, by `evidence`. |
 | `Detach` | A pane (`pane`) stopped showing the session. |
-| `Send` | `tmag send` delivered a prompt `via` `pane` (then through `pane`), `service` or `inbox`, `bytes` long. |
+| `Send` | `tmag send` delivered a prompt `via` `pane` (then through `pane`), `service` or `inbox`, `bytes` long. An agent's ask reports the session, with what it now owes. |
 | `Halt` | `tmag interrupt` delivered an interrupt `via` `pane` (then through `pane`), `service` or `inbox`. For Claude Code it reports the session, now idle. |
 | `Answer` | `tmag answer` delivered a `decision` (`allow` or `deny`) on `request`, `via` `hook` or `service`. It reports the session: through the hook with the request closed, through the service before Codex reports what followed. |
 | `Idle` | A Claude turn that its native status file proved over while no hook did; reports the session idle. |
 | `Exit` | The session's process exited without `SessionEnd`; the session is gone. |
+| `Owes` | What the session owes changed outside its hooks and a prompt to it: its reply settled an ask, its asker ended, or a prompt it was not given took its ask back. Reports the session. |
+
+`SessionEnd` and `Exit` list in `owes` what the session ended owing. A
+`Send` of tmag's own notice to an asker carries `notice`, the `seq` of the
+end it tells of, and no `by`.
 
 `Idle` reads only `sessionId`, `status`, `statusUpdatedAt` and `procStart` from
 the status file a Claude hook recorded; a missing, unreadable, foreign or
 malformed file changes nothing.
 
-`Send`, `Halt` and `Answer` carry `from`, the pane the command ran in, and
+`Send`, `Halt`, `Answer` and `Owes` carry `from`, the pane the command ran in, and
 `by`, the agent whose tool ran it (`agent`, and `session` and `subagent` when
 known), when there is one (see [Agents acting on agents](Agent-Collaboration)).
 

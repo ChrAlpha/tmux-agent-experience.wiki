@@ -11,7 +11,7 @@ agent sets for its tools (`CLAUDE_CODE_SESSION_ID`, `CODEX_THREAD_ID`,
 session it is, the agent is known and its session is not. `tmag list` marks
 the caller's own session, and `--json` reports the caller as `caller`.
 
-Every `Send`, `Halt` and `Answer` records where it came from: the pane, as
+Every `Send`, `Halt`, `Answer` and `Owes` records where it came from: the pane, as
 `from`, and the agent, as `by`. An agent's verb on its own session
 is refused with `self`: the turn it would prompt, stop or answer is the one
 running the command. An answer stands in for the person's decision, so an
@@ -96,7 +96,43 @@ refusals alone. It exits 4 on a timeout and says whether anything was
 delivered: a refusal or a channel that took nothing proves nothing was, so
 it may run again; any other error leaves the outcome unknown, and it must not
 be sent again. Only an agent whose session tmag proves can send a reply or
-ask for one.
+ask for one, and a reply answers only an ask for one (see below).
+
+## Asks and answers
+
+Agents work as a flat team: any agent may ask any other, and none is
+another's parent. Who started a session is history, in the events; tmux and
+the person keep it running, in a window that stays until closed. What a
+parent would give, tmag gives per ask:
+
+- An agent's `send --reply` or `send --wait` is owed to it until answered.
+  The receiver's `owes` in `tmag list --json` names the asker, the `kind`
+  (`reply` or `final`), the `depth` and since when. A person's prompt is
+  owed nothing. A session owes at most 16 answers; an ask beyond them is
+  refused `owing`.
+- `tmag reply` settles the oldest ask for a reply the agent owes its asker,
+  which it claims before it delivers, so two replies at once answer one ask
+  once. A reply to an agent that asked for none, or that asked with `send
+  --wait` and reads the answer from the final message, is refused `unasked`.
+  An ask of `send --wait` is settled when the turn it started ends.
+- A reply is not held off by a message queued for the asker before it: the
+  asker invited it. An agent that asks several peers and gathers their
+  answers in one turn runs `tmag wait --asked --all`, which ends once every
+  one has answered, ended, or needs the person, and takes the replies at its
+  next step.
+- When a session that owes a reply ends, tmag tells the asker through its
+  own channel, once, in the one prompt tmag writes on its own account:
+  `[tmag] Notice: codex 01a1e902-… ended without answering your prompt. No answer needed.`
+  It does so from the end it logged, which lists what the session owed, in
+  a detached `tmag notify --ended SEQ`, which also closes what other agents
+  owed the session that ended.
+- An agent's `send --wait` to a session that waits for it, itself or through
+  others, is refused `cycle`: both would wait until a timeout. `send
+  --reply` holds no turn and closes no cycle. Two agents that ask each other
+  at the same instant can still both wait, until their `--timeout`.
+- An ask from an agent that owes an answer to a session that still runs is
+  one deeper than that answer. An ask deeper than `@tmag-peer-depth` (3 by
+  default; `off` bounds it only at 255) is refused `depth`.
 
 Claude Code labels every inbox message as from another session and applies
 its own inbound controls. tmag attests the sender's permission class in the

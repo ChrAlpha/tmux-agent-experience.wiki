@@ -28,6 +28,7 @@ $ tmag request 1787 3f9c2a01b6d4             # what an open request asks
 $ tmag answer 1787 3f9c2a01b6d4 allow        # or: deny --message "not now"
 $ tmag read %3 --lines 40      # recent pane output
 $ tmag wait 1787 --for idle    # block until the session is idle
+$ tmag wait --asked --all      # an agent: until every peer it asked has settled
 $ tmag watch                   # JSON lines: a snapshot, then every change
 ```
 
@@ -40,6 +41,15 @@ with a socket name (as for `tmux -L`) or path, as `list` prints a pane of
 another server. `wait` on a pane that shows no session yet lasts until its
 agent shows one, as an agent started there a moment ago does from its first
 hook; until then the other verbs refuse the pane `unbound`.
+
+`tmag wait [<target>...] [--asked] [--all] [--for STATES] [--timeout D] [--json]`
+waits on several sessions at once: until any of them, or `--all`, reaches one
+of the states. Each must show a session; a pane that shows none yet is waited
+for alone. `--asked` adds every session that owes the caller an answer (see
+[Asks and answers](Agent-Collaboration#asks-and-answers)), which counts once
+it settled every ask it owes the caller, or is blocked. An ended session
+counts too. It prints a line for each that got there, `ID settled, STATE` and
+`ID ended`, or `{"reached":[…]}` with `--json`; a timeout exits `4`.
 
 ## States
 
@@ -205,10 +215,13 @@ The session must have nothing of tmag's unconfirmed. A `--wait` prompt is
 held until the agent starts its turn; an asynchronous prompt until the main
 agent reports again. While either mark stands another send is refused
 `busy`; both release after 15 seconds, or at once when a refusal or a
-channel that took nothing proves the prompt was not delivered. A working session with no channel is
-refused `busy` rather than typed into. An agent's send to its own session
-is refused `self`, and a session that ends before the prompt is written is
-the error `ended`.
+channel that took nothing proves the prompt was not delivered. A reply, which
+the asker invited, is held only by a `--wait` prompt. A working session with
+no channel is refused `busy` rather than typed into. An agent's send to its
+own session is refused `self`, and a session that ends before the prompt is
+written is the error `ended`. An agent's `--wait` to a session that waits for
+it is refused `cycle`, an ask beyond `@tmag-peer-depth` is refused `depth`,
+and an ask of a session that owes 16 answers is refused `owing`.
 
 A pane send is a bracketed paste followed by Enter. Control characters are
 removed first, so relayed text cannot end the paste early or press keys. A
@@ -245,7 +258,7 @@ says which.
 
 `tmag reply <target> [--timeout D] [--json] [text | -]` answers a prompt that
 asked for a reply, under the first line `[tmag] Reply from … Do not reply to
-it.` It delivers now through the asker's own channel — an inbox, or the Codex
+it.`, and settles that ask; a reply nothing asked for is refused `unasked`. It delivers now through the asker's own channel — an inbox, or the Codex
 daemon's control socket — whatever the asker's state. A pane-only asker gets
 it typed into its pane while idle; while that asker is busy, `reply` retries
 until `--timeout` (one minute by default) on busy refusals alone. Only an

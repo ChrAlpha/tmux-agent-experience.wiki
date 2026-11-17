@@ -30,9 +30,11 @@
 | `@tmag-notify` | unset | a command that tells you of an alert away from the terminal (see [Notifications](Notifications)) |
 | `@tmag-answer` | `on` | who may decide an agent's permission prompts and questions with `tmag answer`, beside the agent's own dialog: `on` for people, `agents` for agents too, `off` for nobody |
 | `@tmag-peers` | `on` | whether `prefix + M-a` gives the agents the `tmag-peers` skill, for working with each other; `off` removes it |
+| `@tmag-peer-depth` | `3` | how many times agents may pass on work they were asked for: an agent's ask while it owes an answer is one deeper (see [Asks and answers](Agent-Collaboration#asks-and-answers)); `off` for no bound |
 | `@tmag-release-url` | GitHub releases | where to download the binary, for mirrors |
 
 Set a key option to `off` to leave it unbound, `@tmag-alert` to `off` for
-no bells, `@tmag-answer` to `off` to answer prompts only in the agent, and
+no bells, `@tmag-answer` to `off` to answer prompts only in the agent,
 `@tmag-peers` to `off`, then press `prefix + M-a`, to keep tmag out of the
-agents' context. Set options before TPM's `run` line.
+agents' context, and `@tmag-peer-depth` to `off` to let agents pass work on
+without a bound. Set options before TPM's `run` line.
