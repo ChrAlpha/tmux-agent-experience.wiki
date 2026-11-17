@@ -8,7 +8,7 @@
 
 Token 只在签发时返回，持久化存储仅保存用于验证的 digest。在 authorization store 响应正常的情况下，撤销后已有订阅会在一秒内关闭。已接受的控制操作仍在原有 timeout 内完成，即使客户端断开或失去授权。
 
-Credentials 持久化在 `$XDG_STATE_HOME/tmag/auth/`，默认 `~/.local/state/tmag/auth/`，独立于 session realms。`TMAG_AUTH_DIR` 用于选择实例的授权目录。共享 home 的不同部署（包括 containers）应选择不同目录，除非有意共享 owner 授权。Session 清理及升级会保留 credentials；使用 `--purge` 完整卸载时会移除当前实例的 credentials。
+Credentials 持久化在 `$XDG_STATE_HOME/tmag/auth/`，默认 `~/.local/state/tmag/auth/`，独立于 session realms。`TMAG_AUTH_DIR` 用于选择实例的授权目录。共享 home 的不同部署（包括 containers）应选择不同目录，除非有意共享 owner 授权。Session 清理及升级会保留 credentials；使用 `--purge` 完整卸载时会移除当前实例的 credentials。丢失该目录只会让客户端失去授权：各自重新配对即可，`GET /v2/info` 会报告新的 instance id。
 
 ## 控制
 
@@ -16,11 +16,11 @@ Credentials 持久化在 `$XDG_STATE_HOME/tmag/auth/`，默认 `~/.local/state/t
 
 | Serve flag | 含义 |
 | --- | --- |
-| `--addr ADDR` | Loopback 监听地址。 |
-| `--host HOST` | 额外允许的精确 HTTP Host 值，存在端口时需包含端口；可重复指定。 |
-| `--origin ORIGIN` | 额外允许的精确 browser origin，例如 `https://client.example`；可重复指定。 |
+| `--addr ADDR` | Loopback 监听地址；被占用时，serve 会说明那里是否已有 tmag serve 在应答。 |
+| `--host HOST` | 额外允许的 HTTP Host 值：主机名或 IP 地址，存在端口时需包含端口；可重复指定。 |
+| `--origin ORIGIN` | 额外允许的 browser origin，例如 `https://client.example`；可重复指定。 |
 
-远程部署需自行提供加密 tunnel 或 reverse proxy，并用 `--host` 配置公开 host。每个数据请求仍需 owner credential，代理的身份 headers 不能替代它。独立 web clients 需使用明确允许的 origins。终止 TLS 的 reverse proxy 还需将公开的 HTTPS origin 加入允许列表，因为 loopback listener 本身使用 HTTP。
+远程部署需自行提供加密 tunnel 或 reverse proxy，并用 `--host` 配置公开 host。每个数据请求仍需 owner credential，代理的身份 headers 不能替代它。独立 web clients 需使用明确允许的 origins。终止 TLS 的 reverse proxy 还需将公开的 HTTPS origin 加入允许列表，因为 loopback listener 本身使用 HTTP。Hosts 和 origins 按浏览器的写法比较：小写，IP 地址取最短形式；host 保留其 Host header 携带的端口，origin 则去掉 scheme 的默认端口和末尾斜杠。国际化域名请写成 `xn--` 形式。serve 因 host 或 origin 拒绝请求时，会在其 window 中列出该值一次，并给出若它属于你、可放行它的 flag。
 
 Tunnel 账户、部署、UI assets 和多机器聚合由外部客户端负责。`tmag-client` 仓库提供一个与 `tmag serve` 并排部署、供手机使用的网页，使用公开协议并独立发布。
 

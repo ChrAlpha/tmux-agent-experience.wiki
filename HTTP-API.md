@@ -23,6 +23,8 @@ selects an instance's authorization directory. Separate deployments sharing a
 home, including containers, must select separate directories unless they
 intentionally share owner authorization. Session cleanup and upgrades keep
 credentials; full uninstall with `--purge` removes this instance's credentials.
+Losing that directory only signs clients out: each pairs again, and
+`GET /v2/info` reports a new instance id.
 
 ## Control
 
@@ -37,15 +39,21 @@ operation names.
 
 | Serve flag | Meaning |
 | --- | --- |
-| `--addr ADDR` | loopback listen address |
-| `--host HOST` | additional exact HTTP Host value, including a port when present; repeatable |
-| `--origin ORIGIN` | additional exact browser origin, such as `https://client.example`; repeatable |
+| `--addr ADDR` | loopback listen address; when it is taken, serve says whether a tmag serve already answers there |
+| `--host HOST` | additional HTTP Host value: a host name or IP address, with its port when present; repeatable |
+| `--origin ORIGIN` | additional browser origin, such as `https://client.example`; repeatable |
 
 Remote deployment supplies an encrypted tunnel or reverse proxy and configures
 its public host with `--host`. Every data request still needs the owner's
 credential. Proxy identity headers do not replace that credential. Independent
 web clients use explicitly allowed origins. A TLS-terminating reverse proxy
 also lists its public HTTPS origin, since the loopback listener itself uses HTTP.
+Hosts and origins are compared as a browser writes them: lower case, an IP
+address in its shortest form; a host keeps the port its Host header carries,
+and an origin drops its scheme's default port and a trailing slash. Write an
+internationalized name in its `xn--` form. When serve refuses a
+request for its host or origin, its window names the value once, with the flag
+that would admit it if it is yours.
 Tunnel accounts, deployment, UI assets and multi-machine aggregation belong to
 external clients. The `tmag-client` repository holds a web page for a phone,
 served beside `tmag serve`; it consumes public contracts and releases separately.
