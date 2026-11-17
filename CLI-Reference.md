@@ -92,12 +92,14 @@ or an agent's takes the session's own channel. tmux's displays cannot show
 doubt, so a guess is never shown as a fact. Thread names prove nothing: they
 come from prompts and repeat.
 
-A process-proven attachment may leave one pane hint in the session's record:
-the pane and client process it was proven for. A later hook of that same
-client updates the hinted pane through one guarded tmux call, without listing
-panes or the process table; every Attach publishes a generation, and a failed
-guard, a changed attachment, or an attachment of the session on another server
-clears the hint and takes the full proof path.
+A session's record lists the panes attached to it, at most eight, and the
+client process each is for. A later hook updates those panes through one
+guarded tmux call each, without listing panes or the process table: it
+writes a pane only while the pane holds the attachment and runs the program
+it was attached with, and a Codex pane only while its title shows the
+session. A pane tmux shows to hold the attachment no more leaves the list,
+and a full pass lists again any attachment it confirms. A hook from a client
+in a pane the record does not list takes the full proof path.
 
 Hooks reconcile only on session start, end and switch (including Pi's and
 oh-my-pi's event names); tool hooks do not. Read paths still reconcile: `prune`,
@@ -202,7 +204,8 @@ Code background session, which has no pane.
 The session must have nothing of tmag's unconfirmed. A `--wait` prompt is
 held until the agent starts its turn; an asynchronous prompt until the main
 agent reports again. While either mark stands another send is refused
-`busy`; both release after 15 seconds. A working session with no channel is
+`busy`; both release after 15 seconds, or at once when a refusal or a
+channel that took nothing proves the prompt was not delivered. A working session with no channel is
 refused `busy` rather than typed into. An agent's send to its own session
 is refused `self`, and a session that ends before the prompt is written is
 the error `ended`.
@@ -217,7 +220,8 @@ always logged after its `Send` event.
 When the receiver is a Claude Code session that bypasses permission prompts
 and the message attests no bypass (an agent whose recorded class is
 `prompting`, or unknown), Claude holds it for the person. tmag still reports
-the delivery as written and prints
+the delivery as written, adds `"held": true` to the `--json` output of `send`
+and `reply`, and prints
 `the message waits for the person's approval in the receiver's pane` on
 stderr: after the delivery line for `send` and `reply`, or before it waits for
 `send --wait`. A person's or owner client's message attests the receiver's own

@@ -181,13 +181,21 @@ and `tmag doctor` reports it; the session's next hook writes it anew.
 ## Panes and reconciliation
 
 A pane shows a session only on proof: process ancestry, or Codex's `thread-id`
-title item. A process-proven attachment may leave one pane hint in the
-session's record, naming the pane and client process it was proven for. A
-later hook of that client updates the hinted pane through one guarded tmux
-call, without listing panes or the process table; every Attach publishes a
-generation, a failed guard or a changed attachment clears the hint, and an
-attachment of the session on another server also clears it. The hook then
-takes the full proof path.
+title item. A session's record lists every pane attached to it, on any
+server, with the client process each attachment is for: an Attach lists the
+pane before it writes the pane's options, a full pass lists again each
+attachment it confirms, and a pane leaves the list only once tmux shows it
+holds the attachment no more: cleared by a Detach, closed, gone with its
+server, or attached to another session. A record lists at most eight panes;
+a ninth pane showing the same session stays unattached. A hook updates the
+listed panes, one guarded tmux call each, without listing panes or the
+process table, and makes no tmux call when what the panes show did not
+change. The guard checks inside tmux that the pane still holds the
+attachment and runs the program it was attached with; a Codex pane's title
+is read first, and the pane is written only while it shows the session. A
+pane the hook cannot write stays listed for the next full pass, and a hook
+whose agent is a client in a pane the record does not list, or in one it
+could not write, takes the full proof path.
 
 Hooks reconcile only on session start, end and switch, including Pi's and
 oh-my-pi's event names. Read paths still reconcile: `prune`, `status`, `jump`, the picker
@@ -248,8 +256,8 @@ turn, and `unsupported` when it serves no abort; the `Halt` event then reports
 | Pane state | `@tmag_*` pane options, gone with the pane | `tmag uninstall --purge` |
 | `tmag serve` | a tmux window, while you keep it open, and `@tmag_api_addr` while it runs | closing the window |
 | Owner credentials | `$XDG_STATE_HOME/tmag/auth/`, or `TMAG_AUTH_DIR`: metadata and verification digests | `tmag auth revoke`, or `tmag uninstall --purge` |
-| Sessions and event log | `$XDG_STATE_HOME/tmag/v2/<realm>/` (default `~/.local/state/tmag/v2/<realm>/`): one small file per live session, the current event file, with an 8 MiB rotation threshold, and one rotated file. `v2` names the layout of the state, and the realm the process table tmag sees, one per container or machine and boot, so containers that share a home directory keep their sessions apart | `tmag uninstall --purge`; ordinary reconciliation leaves other realms and other layouts' state alone |
-| Locks | `<state dir>/locks/`: at most 256 pane and 256 session lock files, beside the event log's | removing the state directory with `tmag uninstall --purge` |
+| Sessions and event log | `$XDG_STATE_HOME/tmag/v3/<realm>/` (default `~/.local/state/tmag/v3/<realm>/`): one small file per live session, the current event file, with an 8 MiB rotation threshold, and one rotated file. `v3` names the layout of the state, and the realm the process table tmag sees, one per container or machine and boot, so containers that share a home directory keep their sessions apart | `tmag uninstall --purge`; ordinary reconciliation leaves other realms and other layouts' state alone |
+| Locks | `<state dir>/locks/`: at most 256 pane and 256 session lock files, beside the event log's, the hook log's and the alert command's | removing the state directory once no agent runs: `tmag uninstall --purge` keeps them, for the hooks that run meanwhile |
 | Session write temporaries | `<state dir>/sessions/<agent>/.tmp-XX`: at most 256 per agent, one per session lock | the next write under that lock |
 | Answer sockets | `/tmp/tmag-<uid>/`: one socket per answer hook waiting | the hook, as it leaves; one killed before is removed by a later hook after a minute |
 
