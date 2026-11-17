@@ -110,7 +110,7 @@ tmag 无法读取的 session record 不会出现在视图和 reconciliation 中�
 
 ## Pane 与 reconciliation
 
-Pane 只有在具备证据时才显示 session：process ancestry，或 Codex 的 `thread-id` title item。Process 证据可在 session record 中留下一个 pane hint，命名上次证明关联的 pane 及 client process。该 client 后续的 hook 通过一次受 guard 保护的 tmux 调用来更新该 pane，无需列出 panes 或 process table；每次 Attach 都会发布 generation，guard 失败或关联变化会清除 hint，该 session 在另一个 server 上有关联时也会清除；随后 hook 走完整证明路径。
+Pane 只有在具备证据时才显示 session：process ancestry，或 Codex 的 `thread-id` title item。Session record 列出关联到它的每个 pane（无论在哪个 server 上），以及每个关联所对应的 client process：Attach 先把 pane 列入 record，再写入该 pane 的 options；完整扫描会把它确认的每个关联重新列入；只有当 tmux 表明 pane 已不再持有该关联时（被 Detach 清除、已关闭、随其 server 消失，或已关联到另一个 session），pane 才会移出列表。一个 record 最多列出八个 pane；显示同一 session 的第九个 pane 保持未关联。Hook 更新列出的 panes，每个 pane 一次受 guard 保护的 tmux 调用，无需列出 panes 或 process table；panes 显示的内容没有变化时，不发起任何 tmux 调用。Guard 在 tmux 内检查该 pane 仍持有这一关联、仍运行关联时的程序；Codex pane 会先读取其 title，仅当 title 仍显示该 session 时才写入。Hook 无法写入的 pane 保留在列表中，等待下一次完整扫描；hook 的 agent 是某个 pane 中的 client 而 record 未列出该 pane，或 hook 无法写入该 pane 时，hook 走完整证明路径。
 
 Hooks 只在 session 开始、结束和切换时 reconcile，包括 Pi 和 oh-my-pi 的事件名。读取路径仍会 reconcile：`prune`、`status`、`jump`、picker 和控制 gate 会完整执行；`list` 与 `watch` 的 snapshot 只应用 native Claude idle 转换。完整执行时会先列出 panes，再重新读取 process table，因此不会用较旧的证据 detach 较新的关联。
 
@@ -135,8 +135,8 @@ Pi 的同一个 extension socket 还会接收中断请求：`{"interrupt":true,"
 | Pane 状态 | `@tmag_*` pane options，随 pane 消失。 | `tmag uninstall --purge`。 |
 | `tmag serve` | 你保持打开的 tmux window，运行时还有 `@tmag_api_addr`。 | 关闭 window。 |
 | Owner credentials | `$XDG_STATE_HOME/tmag/auth/` 或 `TMAG_AUTH_DIR`，仅元数据及验证 digest。 | `tmag auth revoke` 或 `tmag uninstall --purge`。 |
-| Sessions 及 event log | `$XDG_STATE_HOME/tmag/v2/<realm>/`，默认 `~/.local/state/tmag/v2/<realm>/`。每个 live session 一个小文件；event log 包含当前文件和一个轮转文件，轮转阈值为 8 MiB。`v2` 标识 state 的布局，realm 标识 tmag 可见的 process table，按 container 或机器及 boot 区分，使共享 home 的 containers 保持 sessions 独立。 | `tmag uninstall --purge`；普通 reconciliation 不触碰其他 realms 及其他布局的 state。 |
-| Locks | `<state dir>/locks/`：最多 256 个 pane locks 和 256 个 session locks，另有 event log 自己的 lock。 | `tmag uninstall --purge` 删除 state directory。 |
+| Sessions 及 event log | `$XDG_STATE_HOME/tmag/v3/<realm>/`，默认 `~/.local/state/tmag/v3/<realm>/`。每个 live session 一个小文件；event log 包含当前文件和一个轮转文件，轮转阈值为 8 MiB。`v3` 标识 state 的布局，realm 标识 tmag 可见的 process table，按 container 或机器及 boot 区分，使共享 home 的 containers 保持 sessions 独立。 | `tmag uninstall --purge`；普通 reconciliation 不触碰其他 realms 及其他布局的 state。 |
+| Locks | `<state dir>/locks/`：最多 256 个 pane locks 和 256 个 session locks，另有 event log、hook log 及 alert 命令各自的 lock。 | 在没有 agent 运行时删除 state directory：`tmag uninstall --purge` 会保留它们，供期间运行的 hooks 使用。 |
 | Session 写入临时文件 | `<state dir>/sessions/<agent>/.tmp-XX`：每个 agent 最多 256 个，每个 session lock 一个。 | 同一 lock 下的下一次写入。 |
 | Answer sockets | `/tmp/tmag-<uid>/`：每个正在等待的 answer hook 一个 socket。 | Hook 离开时自行移除；被终止的 hook 遗留的 socket，一分钟后由之后的 hook 移除。 |
 
@@ -150,4 +150,4 @@ Answer hook 在 `/tmp/tmag-<uid>` 下监听自己的 socket；与 tmux 对待自
 
 `tmag uninstall` 会打印准确的移除步骤。
 
-<!-- Translation source: Architecture-and-Contracts.md @ 33dc04fa2ef1dc4aa94dd905fa431737c8a17534 -->
+<!-- Translation source: Architecture-and-Contracts.md @ dae695b99d45f644265afa320890defc7cbeb130 -->

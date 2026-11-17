@@ -61,7 +61,7 @@ Session 与显示它的 panes 是分开的。Claude Code、Pi、oh-my-pi session
 
 Bell、`prefix + A` 和 pane 边框只作用于已关联 panes；通过 pane 投递的 send 需要这种关联，而用户在工作 session 中的 prompt 或 agent 的 prompt 会走 session 自己的渠道。tmux 展示无法表达不确定性，因此不会把猜测当作事实。Thread names 来自 prompts，可能重复，不能作为证据。
 
-Process 证据可在 session record 中留下一个 pane hint：上次证明关联的 pane 及 client process。该 client 后续的 hook 通过一次受 guard 保护的 tmux 调用来更新该 pane，无需列出 panes 或 process table；每次 Attach 都会发布 generation，guard 失败、关联变化，或该 session 在另一个 server 上有关联时，会清除 hint 并走完整证明路径。
+Session record 列出关联到它的 panes（最多八个），以及每个关联所对应的 client process。之后的 hook 对每个 pane 通过一次受 guard 保护的 tmux 调用来更新，无需列出 panes 或 process table：仅当 pane 仍持有该关联、仍运行关联时的程序时才写入，Codex pane 还要求其 title 仍显示该 session。tmux 表明已不再持有该关联的 pane 会移出列表，完整扫描会把它确认的关联重新列入。来自 record 未列出的 pane 中 client 的 hook 走完整证明路径。
 
 Hooks 只在 session 开始、结束和切换时 reconcile（包括 Pi 和 oh-my-pi 的事件名）；tool hooks 不执行 reconcile。读取路径仍会 reconcile：`prune`、`status`、`jump`、picker 和控制 gate 会完整执行；`list` 与 `watch` 的 snapshot 只应用 native idle 转换。Agent 退出后由 `remain-on-exit` 保留的 pane，或命令已变化的 pane，不算 live，既不显示也不计数。
 
@@ -124,7 +124,8 @@ background session。
 
 Session 不能留有尚未确认的 tmag 投递。`--wait` 的 prompt 在 agent 启动该 turn
 前一直占用；异步 prompt 则在 main agent 再次上报前占用。任一标记存在期间，再次
-send 会被拒绝为 `busy`；两者都会在 15 秒后释放。没有渠道的 working session
+send 会被拒绝为 `busy`；两者都会在 15 秒后释放，若拒绝或未接收任何内容的渠道证明
+prompt 未投递，则立即释放。没有渠道的 working session
 会被拒绝为 `busy`，而不会向 pane 输入。Agent 对自身 session 执行 send 会被拒绝
 为 `self`；prompt 写入前 session 结束会返回错误 `ended`。
 
@@ -134,7 +135,7 @@ send 会被拒绝为 `busy`；两者都会在 15 秒后释放。没有渠道的 
 相同的 session lock 下更新 session，因此 prompt 启动的 turn 总是在对应 `Send`
 event 之后记录。
 
-当接收方是绕过 permission prompts 的 Claude Code session，而消息没有声明 bypass（发送 agent 记录的 class 为 `prompting` 或未知）时，Claude 会把它暂留给用户。tmag 仍会报告消息已写入，并在 stderr 输出
+当接收方是绕过 permission prompts 的 Claude Code session，而消息没有声明 bypass（发送 agent 记录的 class 为 `prompting` 或未知）时，Claude 会把它暂留给用户。tmag 仍会报告消息已写入，在 `send` 和 `reply` 的 `--json` 输出中加入 `"held": true`，并在 stderr 输出
 `the message waits for the person's approval in the receiver's pane`：
 `send` 和 `reply` 在投递行之后输出，`send --wait` 则在开始等待前输出。用户或
 owner client 的消息会声明接收方自己的 class，因此不会因为这个原因被暂留。
@@ -196,4 +197,4 @@ Pi 和 oh-my-pi 只能在 agent 内回应：Pi 的对话框属于打开它的 ex
 
 这些 agents 在空输入框中连按两次 Escape 都会打开菜单，因此一次中断后，直到 agent 再次上报或经过 90 秒，都会拒绝再次中断。Codex 随后上报 `Interrupt`，Pi 和 oh-my-pi 上报被中止 turn 的结束，session 变为 idle。处于 blocked 的 Pi 或 oh-my-pi 收到 Escape 时会拒绝其对话框，并由 agent 自行决定 turn 是否继续，随后上报其结果。Claude Code 不上报，连 idle 通知也没有，因此 tmag 记录已投递的结果：`Halt` event 将 session 标记为 idle，请求标记为已拒绝。
 
-<!-- Translation source: CLI-Reference.md @ 33dc04fa2ef1dc4aa94dd905fa431737c8a17534 -->
+<!-- Translation source: CLI-Reference.md @ dae695b99d45f644265afa320890defc7cbeb130 -->
