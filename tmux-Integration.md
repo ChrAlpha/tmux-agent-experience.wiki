@@ -30,6 +30,8 @@
 | `@tmag-notify` | unset | a command that tells you of an alert away from the terminal (see [Notifications](Notifications)) |
 | `@tmag-answer` | `on` | who may decide an agent's permission prompts and questions with `tmag answer`, beside the agent's own dialog: `on` for people, `agents` for agents too, `off` for nobody |
 | `@tmag-peers` | `on` | whether `prefix + M-a` gives the agents the `tmag-peers` skill, for working with each other; `off` removes it |
+| `@tmag-start-NAME` | unset | a command `tmag start NAME` runs, starting with `claude`, `codex`, `pi` or `omp` (see [Starting](CLI-Reference#starting)) |
+| `@tmag-worktrees` | `.worktrees` | where `tmag start --worktree` finds and adds worktrees, in the repository's main worktree unless absolute |
 | `@tmag-peer-depth` | `3` | how many times agents may pass on work they were asked for: an agent's ask while it owes an answer is one deeper (see [Asks and answers](Agent-Collaboration#asks-and-answers)); `off` for no bound |
 | `@tmag-release-url` | GitHub releases | where to download the binary, for mirrors |
 

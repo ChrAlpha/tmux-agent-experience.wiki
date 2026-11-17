@@ -37,22 +37,22 @@ plugin puts `tmag` on the agent's `PATH`; in Codex, Pi and oh-my-pi the skill
 runs it from its own directory. Either way it is a launcher that runs the
 binary the agent's hooks run.
 
-An agent the person asks for a peer that does not run yet starts it in a tmux
-window of its own, where the person can watch it and take it over, and works
-with it like any other peer:
+An agent the person asks for a peer that does not run yet starts it with
+`tmag start`, in a tmux window beside its own, where the person can watch it
+and take it over, and works with it like any other peer:
 
 ```sh
-pane=$(command tmux new-window -d -P -F '#{pane_id}' -c "$PWD" claude)
-tmag wait "$pane" --for idle --timeout 2m
-tmag send "$pane" --reply - <<'EOF'
+tmag start claude --reply --timeout 2m - <<'EOF'
 Review the parser in internal/parse.go and list the bugs you find.
 EOF
 ```
 
-`tmag wait` on the pane lasts until the new agent shows its session, which
-Claude Code, Pi and oh-my-pi do as they start. Codex shows its session only
-from its first prompt, so it starts with the task as its argument, and the
-sender reads the answer with `tmag read --last` once it is idle.
+`tmag start` waits until the new agent shows its session, then delivers the
+prompt as `tmag send` does (see [Starting](CLI-Reference#starting)).
+`--worktree BRANCH` gives it a git worktree of its own, so it changes none of
+the caller's files. To see what a peer in the same repository changed before
+touching its files, an agent runs `tmag changes ID`; `tmag inspect ID` shows
+the title the peer set for what it works on.
 
 A prompt carries no sender of its own, so when an agent sends one, tmag
 writes its first line from the caller it proved: which agent and session sent

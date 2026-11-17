@@ -27,6 +27,8 @@ $ tmag interrupt 01a1          # stop the running turn
 $ tmag request 1787 3f9c2a01b6d4             # what an open request asks
 $ tmag answer 1787 3f9c2a01b6d4 allow        # or: deny --message "not now"
 $ tmag read %3 --lines 40      # recent pane output
+$ tmag changes 01a1            # what its directory changed against HEAD
+$ tmag start codex --worktree fix/login "Fix the login redirect"
 $ tmag wait 1787 --for idle    # block until the session is idle
 $ tmag wait --asked --all      # an agent: until every peer it asked has settled
 $ tmag watch                   # JSON lines: a snapshot, then every change
@@ -338,6 +340,64 @@ request answered in the
 terminal a moment before may still take one that the agent then ignores;
 what the agent did shows in the events that follow. A sandboxed command's
 network request reaches no hook, and can be answered only in the agent.
+
+## Starting
+
+`tmag start <agent|template> [--dir D] [--worktree BRANCH] [--wait | --reply]
+[--timeout D] [--json] [text | -]` opens a tmux window beside the pane it runs
+in, in that pane's session, and runs the agent there, which replaces the
+window's shell. `agent` is `claude`, `codex`, `pi` or `omp`; a template is a
+command the person set as `@tmag-start-NAME`, whose first word runs one of
+them, and `tmag start NAME` runs it. The directory is `--dir`, by default the
+pane's; `--worktree BRANCH` uses the repository's worktree for that branch
+under `@tmag-worktrees` (`.worktrees` in the main worktree by default): one
+git lists there on that branch, or one tmag adds, from the directory's
+`HEAD` if the branch is new. tmag never removes one, and refuses a path that
+exists and is no worktree on that branch.
+
+It waits until the pane shows the agent's session, logs a `Start` event (who
+started it, the pane, the directory, the template), and gives it the prompt
+as `send` does, with `--wait` or `--reply`, its first line, obligation and
+gates. Codex shows its session only from its first prompt: tmag gives it a
+fixed one of its own, then the task once that turn is over. A prompt and its
+sender are checked before the window opens. A pane that shows no session
+within `--timeout` (two minutes by default), at a trust dialog or a login
+say, exits `4` and stays. A start whose agent started and whose prompt then
+failed names the session in its error, and in `started` with `--json`; run
+`tmag send` on it, never `tmag start` again.
+
+## Typing for the person
+
+`tmag keys <target> --screen SCREEN [--text TEXT] [KEY...] [--json]` types
+into a pane for a person or an owner client, never an agent (`agent`): what
+tmag carries no verb for, such as a trust dialog, a login or a menu.
+`--screen` is what `tmag read TARGET --lines N --json` gave as `screen`: N
+and a digest of those lines with their colours and the cursor, from the
+same capture as the text it printed; `ansi`, the lines with their colours,
+and `cursor` (`x,y`) in that document show what it tells apart, such as
+which option a menu selects. Right before typing, under the pane's
+lock, tmag takes the same capture again and types only if it matches,
+`changed` otherwise; text is pasted, bracketed and without Enter, then the
+keys are pressed (`Enter`, `Escape`, `Tab`, `BTab`, `Up`, `Down`, `Left`,
+`Right`, `Space`, `BSpace`, `C-c`, `y`, `n`, `0`-`9`; at most 32, after at
+most 4 KiB of text), in one tmux command. tmux has no compare-and-type:
+what the agent draws in between still comes first. A pane whose agent shows
+no session yet takes keys too. The `Keys` event records the pane and how
+much was typed, never what.
+
+## Changes
+
+`tmag changes <target> [--file PATH] [--json]` lists what the working tree
+of the agent's directory changed against `HEAD`, or against nothing before
+a first commit, untracked files included, with git's two status letters and
+the lines added and removed where git counts them; a list cut short says
+so (`truncated`). `--file` prints one file's patch, cut at 1 MiB: a path
+from the repository's top, taken literally, of one file reached through no
+symbolic link. tmag reads them from git when asked, runs no program the
+repository's configuration names, and keeps nothing.
+
+`tmag inspect` also shows the title the agent set for its pane, what it
+works on as it says; `--json` carries it as `title`.
 
 ## Interrupting
 

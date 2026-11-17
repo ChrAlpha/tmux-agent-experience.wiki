@@ -121,6 +121,8 @@ for a session that ended, whatever the agent calls that, or one of:
 | `Idle` | A Claude turn that its native status file proved over while no hook did; reports the session idle. |
 | `Exit` | The session's process exited without `SessionEnd`; the session is gone. |
 | `Owes` | What the session owes changed outside its hooks and a prompt to it: its reply settled an ask, its asker ended, or a prompt it was not given took its ask back. Reports the session. |
+| `Start` | `tmag start` started the session's agent in `pane`, in `cwd`, by `template` when one. |
+| `Keys` | A person typed into `pane` with `tmag keys`: `keys` keys after `bytes` of text, never the text. |
 
 `SessionEnd` and `Exit` list in `owes` what the session ended owing. A
 `Send` of tmag's own notice to an asker carries `notice`, the `seq` of the

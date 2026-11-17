@@ -30,8 +30,14 @@ An authorized client acts through the same contract: `POST /v2/act` with a
 `verb` and a `target`. `send` delivers a prompt now — an idle session starts
 a turn, a working one reads it at its next step, and a Codex daemon thread
 joins its active turn — and carries `text`; `interrupt` stops a running
-turn, and `answer` decides an open request. Every control result reports
-`via`, the channel that carried it. Owner callers have no agent identity, so
+turn, and `answer` decides an open request. `start` names an `agent` or a
+`template` and an absolute `dir`, with optional `worktree` and `text`, and
+opens the agent's window beside serve's (see
+[Starting](CLI-Reference#starting)); `keys` types for the owner into a pane
+that still shows the `screen` a `GET /v2/read` with `lines` gave (see
+[Typing for the person](CLI-Reference#typing-for-the-person)). `GET
+/v2/changes` reads what an agent's directory changed. Every control result
+reports `via`, the channel that carried it. Owner callers have no agent identity, so
 an owner's prompt carries no sender line. `GET /v2/info` lists the supported
 operation names.
 
