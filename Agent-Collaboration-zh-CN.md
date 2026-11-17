@@ -14,17 +14,15 @@ Agent 需要先知道这些命令，才会使用它们。缺少相关说明时�
 
 它的 `peers` skill 说明何时查看和操作另一个 agent、可用命令，并要求只通过 tmag 与 agents 对话：tmux 负责开窗口，tmag 负责与 agent 对话。Agent 在用户要求它让另一个 agent 参与时查看 peers，或在出现 peer 与自己共享工作的信号时查看：出现了不是它做的改动，或它即将切换分支、改写历史、停止进程。它从不例行检查 peers。它在用户要求时、在 peer 于用户授权的工作范围内发来请求时操作 peer，或主动解决与同一仓库中 peer 的冲突：保留 peer 的改动，告知用户，仅当一条简短消息就能解决冲突时才向它发送消息（`tmag send`）。拒绝或出错后该怎么做由 tmag 自己给出，在错误之后以 `next:` 开头的那一行。Claude Code 插件会将 `tmag` 加入 agent 的 `PATH`；Codex、Pi 和 oh-my-pi 的 skill 则从自身目录运行 launcher。无论哪种方式，最终调用的都是 hooks 使用的同一个 binary。
 
-用户要求的 peer 尚未运行时，agent 会在一个独立的 tmux window 中启动它——用户可以随时查看和接管——之后像对待其他 peer 一样与它协作：
+用户要求的 peer 尚未运行时，agent 会用 `tmag start` 在自己旁边的 tmux window 中启动它——用户可以随时查看和接管——之后像对待其他 peer 一样与它协作：
 
 ```sh
-pane=$(command tmux new-window -d -P -F '#{pane_id}' -c "$PWD" claude)
-tmag wait "$pane" --for idle --timeout 2m
-tmag send "$pane" --reply - <<'EOF'
+tmag start claude --reply --timeout 2m - <<'EOF'
 Review the parser in internal/parse.go and list the bugs you find.
 EOF
 ```
 
-对该 pane 执行 `tmag wait` 会一直等到新 agent 显示出自己的 session；Claude Code、Pi 和 oh-my-pi 启动时即会显示。Codex 从第一个 prompt 起才显示 session，因此以任务作为参数启动它，待其 idle 后发送方用 `tmag read --last` 读取回答。
+`tmag start` 会等到新 agent 显示出自己的 session，再像 `tmag send` 一样投递 prompt（见 [启动](CLI-Reference-zh-CN#启动)）。`--worktree BRANCH` 让它在自己的 git worktree 中工作，不会改动调用者的文件。动手前想知道同一仓库里的 peer 改了什么，agent 可以运行 `tmag changes ID`；`tmag inspect ID` 会显示 peer 为自己的工作设置的标题。
 
 Prompt 本身不带可信的发送者信息。因此 agent 发送 prompt 时，tmag 根据已证明的调用者身份写入第一行，说明发送它的 agent、session 及回复方式。没有 skill 的 agent 也能遵循：
 
@@ -56,4 +54,4 @@ Agents 组成一个扁平团队：任何 agent 都可以向其他 agent 发起 a
 
 Claude Code 会把每条 inbox 消息标记为来自另一个 session，并应用自己的 inbound 控制。tmag 在消息中声明发送方的 permission class：用户或 owner client 使用接收方自己的 class；agent 使用自己记录的 class（仅 `bypassPermissions` 为 `bypass`，其余为 `prompting`），无法证明时不声明。bypass 接收方会暂留未声明 bypass（`prompting` 或未知）的消息，除非其 `crossSessionInbound` 为 `accept`；tmag 仍报告消息已写入，并在确知接收方为 bypass 且未声明 bypass 时，在 stderr 输出 `the message waits for the person's approval in the receiver's pane`。消息还会携带 tmag 记录的接收方 session；若 Claude 在 `/clear` 或 `/resume` 后已不再服务该 session，帧会被丢弃；这种关闭与接受或暂留相同，因此 tmag 只报告帧已读取。
 
-<!-- Translation source: Agent-Collaboration.md @ 6a2a9083faddd339e1510d8b1eec99a54791c8b1 -->
+<!-- Translation source: Agent-Collaboration.md @ b26a0c5c70e50b928402286e350a093d42210a49 -->

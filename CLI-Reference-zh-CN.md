@@ -25,6 +25,8 @@ $ tmag interrupt 01a1          # stop the running turn
 $ tmag request 1787 3f9c2a01b6d4             # what an open request asks
 $ tmag answer 1787 3f9c2a01b6d4 allow        # or: deny --message "not now"
 $ tmag read %3 --lines 40      # recent pane output
+$ tmag changes 01a1            # what its directory changed against HEAD
+$ tmag start codex --worktree fix/login "Fix the login redirect"
 $ tmag wait 1787 --for idle    # block until the session is idle
 $ tmag wait --asked --all      # an agent: until every peer it asked has settled
 $ tmag watch                   # JSON lines: a snapshot, then every change
@@ -198,10 +200,26 @@ Pi 和 oh-my-pi 只能在 agent 内回应：Pi 的对话框属于打开它的 ex
 
 同时回应同一 request 时，一个会送达，另一个以 `changed` 拒绝。刚在终端中回应的 request 仍可能接受一个随后被 agent 忽略的决定；实际行为以接下来的 events 为准。Sandboxed command 的网络请求不会触发 hook，只能在 agent 内回应。
 
+## 启动
+
+`tmag start <agent|template> [--dir D] [--worktree BRANCH] [--wait | --reply] [--timeout D] [--json] [text | -]` 在它所在 pane 的旁边、同一 session 中打开一个 tmux window，在其中运行 agent，agent 会替换掉该 window 的 shell。`agent` 为 `claude`、`codex`、`pi` 或 `omp`；模板是用户设置为 `@tmag-start-NAME` 的命令，第一个词必须运行其中之一，`tmag start NAME` 即运行它。目录为 `--dir`，默认为该 pane 的目录；`--worktree BRANCH` 使用仓库在 `@tmag-worktrees`（默认为主 worktree 下的 `.worktrees`）下对应该分支的 worktree：git 已列出且位于该分支的那个，或由 tmag 新建（新分支从该目录的 `HEAD` 创建）。tmag 从不删除 worktree，也拒绝已存在但不是该分支 worktree 的路径。
+
+它会等到 pane 显示出 agent 的 session，记录 `Start` 事件（谁启动、哪个 pane、哪个目录、哪个模板），再像 `send` 一样交出 prompt，包括 `--wait` 或 `--reply`、第一行、义务和各道门。Codex 从第一个 prompt 起才显示 session：tmag 先给它一个固定的 prompt，待那个 turn 结束后再交出任务。prompt 及其发送者在打开 window 之前就会检查。在 `--timeout`（默认两分钟）内未显示 session 的 pane（例如停在 trust 对话框或登录上）以 `4` 退出并保留。agent 已启动、但 prompt 随后失败的 start，会在错误中（`--json` 时在 `started` 中）给出该 session；此时应对它运行 `tmag send`，不要再次 `tmag start`。
+
+## 替用户输入
+
+`tmag keys <target> --screen SCREEN [--text TEXT] [KEY...] [--json]` 替用户或 owner 客户端向 pane 输入，agent 不可使用（`agent`）：用于 tmag 没有对应操作的情况，例如 trust 对话框、登录或菜单。`--screen` 是 `tmag read TARGET --lines N --json` 给出的 `screen`：N 以及这些行连同颜色和光标位置的 digest，与它打印的文本出自同一次截取；同一文档中的 `ansi`（带颜色的这些行）和 `cursor`（`x,y`）显示 digest 所区分的内容，例如菜单当前选中哪一项。输入之前，tmag 在 pane 锁内再截取一次，仅在一致时输入，否则为 `changed`；文本以 bracketed paste 粘贴、不按 Enter，随后按下这些键（`Enter`、`Escape`、`Tab`、`BTab`、`Up`、`Down`、`Left`、`Right`、`Space`、`BSpace`、`C-c`、`y`、`n`、`0`-`9`；最多 32 个，文本最多 4 KiB），在一条 tmux 命令中完成。tmux 没有“比对后输入”：agent 在其间绘制的内容仍会先到。尚未显示 session 的 pane 也可接收按键。`Keys` 事件记录 pane 和输入量，从不记录内容。
+
+## 改动
+
+`tmag changes <target> [--file PATH] [--json]` 列出 agent 目录的工作区相对 `HEAD`（尚无提交时相对空树）的改动，包括未跟踪的文件，附 git 的两字符状态，以及 git 能统计时的增删行数；列表被截断时会注明（`truncated`）。`--file` 打印单个文件的 patch，截断于 1 MiB：路径从仓库根目录起按字面理解，须是不经过符号链接的单个文件。tmag 在被询问时从 git 读取，不运行仓库配置所指定的任何程序，也不保存任何内容。
+
+`tmag inspect` 还会显示 agent 为自己的 pane 设置的标题，即它自述正在做的事；`--json` 中为 `title`。
+
 ## 中断
 
 `tmag interrupt` 中断 session 正在运行的 turn，或拒绝其正在等待的请求，从而结束该 turn。对 Claude Code 和 oh-my-pi，它通过 pane 按一次 Escape，仅在 main agent 为 working 或 blocked 且其 pane 的 agent 占有终端时执行；idle session 以 `idle` 拒绝。对于 extension 正在提供 inbox 的 Pi，tmag 改为向已证明的 inbox 发送 interrupt 请求；extension 会检查当前 session，idle 时以 `idle` 拒绝，并对运行中的 turn 调用 `ctx.abort()`，包括存在 dialog layer 的情况。若无法证明 inbox，Pi 回退到在 pane 中按 Escape。
 
 这些 agents 在空输入框中连按两次 Escape 都会打开菜单，因此一次中断后，直到 agent 再次上报或经过 90 秒，都会拒绝再次中断。Codex 随后上报 `Interrupt`，Pi 和 oh-my-pi 上报被中止 turn 的结束，session 变为 idle。处于 blocked 的 Pi 或 oh-my-pi 收到 Escape 时会拒绝其对话框，并由 agent 自行决定 turn 是否继续，随后上报其结果。Claude Code 不上报，连 idle 通知也没有，因此 tmag 记录已投递的结果：`Halt` event 将 session 标记为 idle，请求标记为已拒绝。
 
-<!-- Translation source: CLI-Reference.md @ 6a2a9083faddd339e1510d8b1eec99a54791c8b1 -->
+<!-- Translation source: CLI-Reference.md @ b26a0c5c70e50b928402286e350a093d42210a49 -->

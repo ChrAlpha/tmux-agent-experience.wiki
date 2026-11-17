@@ -21,6 +21,8 @@
 | `@tmag-notify` | 未设置 | 离开终端时接收提醒的命令，见[通知](Notifications-zh-CN)。 |
 | `@tmag-answer` | `on` | 谁可以在 agent 自身对话框之外通过 `tmag answer` 回应 permission prompts 和问题：`on` 仅允许用户；`agents` 也允许 agents；`off` 全部关闭。 |
 | `@tmag-peers` | `on` | `prefix + M-a` 是否为 agents 安装协作用的 `tmag-peers` skill；`off` 会将其移除。 |
+| `@tmag-start-NAME` | 未设置 | `tmag start NAME` 运行的命令，须以 `claude`、`codex`、`pi` 或 `omp` 开头（见[启动](CLI-Reference-zh-CN#启动)）。 |
+| `@tmag-worktrees` | `.worktrees` | `tmag start --worktree` 查找和新建 worktree 的位置，除非为绝对路径，否则位于仓库的主 worktree 下。 |
 | `@tmag-peer-depth` | `3` | agents 可以把被要求的工作继续转交多少次：欠着回答的 agent 再发起的 ask 深一层（见 [Asks and answers](Agent-Collaboration-zh-CN#asks-and-answers)）；`off` 为不设上限。 |
 | `@tmag-release-url` | GitHub releases | Binary 下载地址，可用于镜像。 |
 
@@ -28,4 +30,4 @@
 
 将 `@tmag-peers` 设为 `off` 后，再按 `prefix + M-a`，即可从 agents 的上下文中移除 tmag 的 skill；将 `@tmag-peer-depth` 设为 `off`，agents 转交工作就不受次数限制。所有配置项都应放在 TPM 的 `run` 行之前。
 
-<!-- Translation source: tmux-Integration.md @ 6a2a9083faddd339e1510d8b1eec99a54791c8b1 -->
+<!-- Translation source: tmux-Integration.md @ b26a0c5c70e50b928402286e350a093d42210a49 -->

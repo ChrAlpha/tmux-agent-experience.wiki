@@ -12,7 +12,7 @@ Credentials 持久化在 `$XDG_STATE_HOME/tmag/auth/`，默认 `~/.local/state/t
 
 ## 控制
 
-获授权的客户端通过同一协议执行操作：`POST /v2/act`，携带 `verb` 和 `target`。`send` 立即投递 prompt——idle session 会启动一个 turn，working session 会在下一个步骤读到它，Codex daemon thread 则会并入当前 turn——并携带 `text`；`interrupt` 停止运行中的 turn，`answer` 回应未决请求。每个控制结果都通过 `via` 报告所用渠道。owner 调用者没有 agent 身份，因此 owner 的 prompt 不携带发送者行。`GET /v2/info` 列出支持的操作名。
+获授权的客户端通过同一协议执行操作：`POST /v2/act`，携带 `verb` 和 `target`。`send` 立即投递 prompt——idle session 会启动一个 turn，working session 会在下一个步骤读到它，Codex daemon thread 则会并入当前 turn——并携带 `text`；`interrupt` 停止运行中的 turn，`answer` 回应未决请求。`start` 指定 `agent` 或 `template` 以及绝对路径 `dir`，可选 `worktree` 和 `text`，在 serve 旁边打开 agent 的 window（见[启动](CLI-Reference-zh-CN#启动)）；`keys` 替 owner 向仍显示着 `GET /v2/read`（带 `lines`）所给 `screen` 的 pane 输入（见[替用户输入](CLI-Reference-zh-CN#替用户输入)）。`GET /v2/changes` 读取 agent 目录的改动。每个控制结果都通过 `via` 报告所用渠道。owner 调用者没有 agent 身份，因此 owner 的 prompt 不携带发送者行。`GET /v2/info` 列出支持的操作名。
 
 | Serve flag | 含义 |
 | --- | --- |
@@ -24,4 +24,4 @@ Credentials 持久化在 `$XDG_STATE_HOME/tmag/auth/`，默认 `~/.local/state/t
 
 Tunnel 账户、部署、UI assets 和多机器聚合由外部客户端负责。`tmag-client` 仓库提供一个与 `tmag serve` 并排部署、供手机使用的网页，使用公开协议并独立发布。
 
-<!-- Translation source: HTTP-API.md @ e00ae5d1eb1258cacabd6ae4b5965608c693a3a4 -->
+<!-- Translation source: HTTP-API.md @ b26a0c5c70e50b928402286e350a093d42210a49 -->

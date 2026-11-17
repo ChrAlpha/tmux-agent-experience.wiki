@@ -86,6 +86,8 @@ Events 包含 `seq`、`time`、`agent`、`session` 和 `event`。带有 `state` 
 | `Idle` | Claude 的 turn 由其 native status file 证明已结束，而没有任何 hook 上报；event 报告 session 已 idle。 |
 | `Exit` | Session 进程未上报 `SessionEnd` 就退出；session 已结束。 |
 | `Owes` | Session 的欠账在其 hooks 和发给它的 prompt 之外发生变化：它的 reply 结清了一次 ask、请求方已结束，或一次未被接收的 prompt 撤回了它的 ask。报告该 session。 |
+| `Start` | `tmag start` 在 `pane` 中、于 `cwd` 启动了该 session 的 agent，使用模板时带 `template`。 |
+| `Keys` | 用户通过 `tmag keys` 向 `pane` 输入：在 `bytes` 字节文本之后按了 `keys` 个键，从不记录文本。 |
 
 `SessionEnd` 和 `Exit` 在 `owes` 中列出该 session 结束时欠下的回答。tmag 以自己名义发给请求方的通知，其 `Send` 携带 `notice`（所告知的结束事件的 `seq`），且没有 `by`。
 
@@ -153,4 +155,4 @@ Answer hook 在 `/tmp/tmag-<uid>` 下监听自己的 socket；与 tmux 对待自
 
 `tmag uninstall` 会打印准确的移除步骤。
 
-<!-- Translation source: Architecture-and-Contracts.md @ 6a2a9083faddd339e1510d8b1eec99a54791c8b1 -->
+<!-- Translation source: Architecture-and-Contracts.md @ b26a0c5c70e50b928402286e350a093d42210a49 -->
