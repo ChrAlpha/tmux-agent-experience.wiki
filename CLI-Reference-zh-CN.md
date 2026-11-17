@@ -26,10 +26,13 @@ $ tmag request 1787 3f9c2a01b6d4             # what an open request asks
 $ tmag answer 1787 3f9c2a01b6d4 allow        # or: deny --message "not now"
 $ tmag read %3 --lines 40      # recent pane output
 $ tmag wait 1787 --for idle    # block until the session is idle
+$ tmag wait --asked --all      # an agent: until every peer it asked has settled
 $ tmag watch                   # JSON lines: a snapshot, then every change
 ```
 
 每行对应一个运行 agent 的 pane，其后列出没有 pane 显示的 sessions，例如 Claude Code 后台 session。Target 可以是 session id 或至少 4 个字符的唯一前缀，也可以是 tmux 所称的 pane：当前 tmux server 上 tmux 接受的任何 target-pane（`%N`、`list` 打印的 `work:1.0`、window 名称、`{last}`），由 tmux 自己解析；或带 socket 名称（与 `tmux -L` 相同）或路径的 `SERVER:%N`，`list` 打印其他 server 的 pane 时即用此形式。对尚未显示 session 的 pane 执行 `wait`，会一直等到其中的 agent 显示出 session——刚在其中启动的 agent 从第一次 hook 起就会显示；在此之前，其他命令对该 pane 一律以 `unbound` 拒绝。
+
+`tmag wait [<target>...] [--asked] [--all] [--for STATES] [--timeout D] [--json]` 可同时等待多个 session：其中任意一个（或 `--all` 时全部）到达指定状态即返回。每个目标都必须已显示 session；尚未显示 session 的 pane 需单独等待。`--asked` 会加入所有欠调用方回答的 session（见 [Asks and answers](Agent-Collaboration-zh-CN#asks-and-answers)），它们结清欠调用方的每一个 ask 或进入 blocked 时即算到达；已结束的 session 也算到达。每个到达的 session 打印一行：`ID settled, STATE` 或 `ID ended`；`--json` 时输出 `{"reached":[…]}`；超时以 `4` 退出。
 
 ## 状态
 
@@ -125,9 +128,12 @@ background session。
 Session 不能留有尚未确认的 tmag 投递。`--wait` 的 prompt 在 agent 启动该 turn
 前一直占用；异步 prompt 则在 main agent 再次上报前占用。任一标记存在期间，再次
 send 会被拒绝为 `busy`；两者都会在 15 秒后释放，若拒绝或未接收任何内容的渠道证明
-prompt 未投递，则立即释放。没有渠道的 working session
-会被拒绝为 `busy`，而不会向 pane 输入。Agent 对自身 session 执行 send 会被拒绝
-为 `self`；prompt 写入前 session 结束会返回错误 `ended`。
+prompt 未投递，则立即释放。Reply 由请求方邀请而来，只受 `--wait` 的 prompt
+约束。没有渠道的 working session 会被拒绝为 `busy`，而不会向 pane 输入。Agent
+对自身 session 执行 send 会被拒绝为 `self`；prompt 写入前 session 结束会返回错误
+`ended`。Agent 对正在等待自己的 session 执行 `--wait` 会被拒绝为 `cycle`；深度
+超过 `@tmag-peer-depth` 的 ask 会被拒绝为 `depth`；对已欠 16 个回答的 session 发起
+ask 会被拒绝为 `owing`。
 
 通过 pane 投递时使用 bracketed paste，再按 Enter。内容中的控制字符会先被移除，
 防止转发文本提前结束 paste 或触发按键。Agent 输入框中的现有草稿会与 prompt
@@ -153,7 +159,8 @@ prompt 已投递但后续结果未知，因此应再次运行 `tmag wait`，而�
 ## 回复
 
 `tmag reply <target> [--timeout D] [--json] [text | -]` 回应要求回复的 prompt，
-第一行为 `[tmag] Reply from … Do not reply to it.`。它通过请求方自己的渠道——
+第一行为 `[tmag] Reply from … Do not reply to it.`，并结清该 ask；没有 ask 要求的
+reply 会被拒绝为 `unasked`。它通过请求方自己的渠道——
 inbox，或 Codex daemon 的 control socket——立即送出，无论请求方状态如何。只有
 pane 的请求方会在 idle 时通过其 pane 接收；该请求方忙碌时，`reply` 仅针对
 `busy` 拒绝重试，直到 `--timeout`（默认一分钟）。只有 tmag 能证明其 session
@@ -197,4 +204,4 @@ Pi 和 oh-my-pi 只能在 agent 内回应：Pi 的对话框属于打开它的 ex
 
 这些 agents 在空输入框中连按两次 Escape 都会打开菜单，因此一次中断后，直到 agent 再次上报或经过 90 秒，都会拒绝再次中断。Codex 随后上报 `Interrupt`，Pi 和 oh-my-pi 上报被中止 turn 的结束，session 变为 idle。处于 blocked 的 Pi 或 oh-my-pi 收到 Escape 时会拒绝其对话框，并由 agent 自行决定 turn 是否继续，随后上报其结果。Claude Code 不上报，连 idle 通知也没有，因此 tmag 记录已投递的结果：`Halt` event 将 session 标记为 idle，请求标记为已拒绝。
 
-<!-- Translation source: CLI-Reference.md @ dae695b99d45f644265afa320890defc7cbeb130 -->
+<!-- Translation source: CLI-Reference.md @ 6a2a9083faddd339e1510d8b1eec99a54791c8b1 -->

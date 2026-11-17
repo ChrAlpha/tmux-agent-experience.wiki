@@ -62,7 +62,7 @@
 
 `transcript` 是 agent 写入 session transcript 的位置，使用 agent 自己的格式（`claude-jsonl`、`codex-rollout`，或 Pi 和 oh-my-pi session 文件使用的 `pi-jsonl`）。tmag 仅报告路径，文件在第一个 turn 前可能尚不存在。`subagents` 列出 session 正在运行的 subagents。Turn 失败时，session 的 `reason` 说明结束原因，kind 为 `error`。Kind 是开放集合：客户端应接受自己不认识的值。Claude Code、Codex 或 Pi 压缩 working turn 的上下文时，tmag 会加上 kind `compacting`；对 idle session 手动 compaction 会显示 `working (compacting)`，完成后回到 idle。
 
-`capabilities` 列出 tmag 可投递给该 session 的操作，见[控制](CLI-Reference-zh-CN#控制)；每次使用仍会重新检查 gate，使用 inbox 时还必须是 session 记录的 socket。`requests` 是 session 正在等待回应的请求，见[回应请求](CLI-Reference-zh-CN#回应请求)。Pane 没有 `session` 字段，表示其中运行的 agent 与 session 之间缺少可证明的关联。
+`capabilities` 列出 tmag 可投递给该 session 的操作，见[控制](CLI-Reference-zh-CN#控制)；每次使用仍会重新检查 gate，使用 inbox 时还必须是 session 记录的 socket。`requests` 是 session 正在等待回应的请求，见[回应请求](CLI-Reference-zh-CN#回应请求)。`owes` 是该 session 欠那些以 `send --reply`（`kind` 为 `reply`）或 `send --wait`（`final`）向它发起 ask 的 agents 的回答，按时间先后排列：每项在 `to` 中给出请求方（`agent` 和 `session`），以及 `depth`、final ask 启动的 `turn`（session 上报后才有）和 `since`，见 [Asks and answers](Agent-Collaboration-zh-CN#asks-and-answers)。Pane 没有 `session` 字段，表示其中运行的 agent 与 session 之间缺少可证明的关联。
 
 `caller` 表示命令调用者：所在 pane，以及在 agent tool 中调用时的 `by`，含义与 events 相同。
 
@@ -72,7 +72,7 @@
 2. 对 `seq` 之后的每个 event，输出 `{"type":"event","event":{…}}`。
 3. Pane 列表变化时输出 `{"type":"panes","panes":[…]}`，包括 agent 在 pane 中启动或退出、pane 移动或关闭、pane 在 session 的 main agent 和 subagent 之间切换。
 
-Events 包含 `seq`、`time`、`agent`、`session` 和 `event`。带有 `state` 的 event 完整报告 session：此时 `state`、`kind`、`reason`、`turn`、`cwd`、`runtime`、`transcript`、`subagents`、`capabilities` 和 `requests` 表示完整当前值，省略的字段视为空值。这些内容的每次变化都会产生此类 event。
+Events 包含 `seq`、`time`、`agent`、`session` 和 `event`。带有 `state` 的 event 完整报告 session：此时 `state`、`kind`、`reason`、`turn`、`cwd`、`runtime`、`transcript`、`subagents`、`capabilities`、`requests` 和 `owes` 表示完整当前值，省略的字段视为空值。这些内容的每次变化都会产生此类 event。
 
 `event` 为 hook 名称（对于 Pi 和 oh-my-pi，是 tmag extension 所上报事件在 agent 中的名称）；session 结束时为 `SessionEnd`，无论 agent 如何称呼这一事件；或以下值：
 
@@ -80,15 +80,18 @@ Events 包含 `seq`、`time`、`agent`、`session` 和 `event`。带有 `state` 
 | --- | --- |
 | `Attach` | Pane（`pane`）开始显示该 session，关联证据为 `evidence`。 |
 | `Detach` | Pane（`pane`）不再显示该 session。 |
-| `Send` | `tmag send` 通过 `via` 指定的渠道投递 prompt：`pane` 时附带对应 pane，或通过 `service`、`inbox`；长度为 `bytes`。 |
+| `Send` | `tmag send` 通过 `via` 指定的渠道投递 prompt：`pane` 时附带对应 pane，或通过 `service`、`inbox`；长度为 `bytes`。Agent 的 ask 会同时报告 session 及其新的欠账。 |
 | `Halt` | `tmag interrupt` 通过 `pane`、`service` 或 `inbox` 投递中断。Claude Code 的 event 同时报告已变为 idle 的 session。 |
 | `Answer` | `tmag answer` 通过 `hook` 或 `service` 对 `request` 投递 `decision`（`allow` 或 `deny`）。通过 hook 时，event 报告已关闭请求的 session；通过 service 时，报告的是 Codex 上报后续行为之前的 session。 |
 | `Idle` | Claude 的 turn 由其 native status file 证明已结束，而没有任何 hook 上报；event 报告 session 已 idle。 |
 | `Exit` | Session 进程未上报 `SessionEnd` 就退出；session 已结束。 |
+| `Owes` | Session 的欠账在其 hooks 和发给它的 prompt 之外发生变化：它的 reply 结清了一次 ask、请求方已结束，或一次未被接收的 prompt 撤回了它的 ask。报告该 session。 |
+
+`SessionEnd` 和 `Exit` 在 `owes` 中列出该 session 结束时欠下的回答。tmag 以自己名义发给请求方的通知，其 `Send` 携带 `notice`（所告知的结束事件的 `seq`），且没有 `by`。
 
 `Idle` 只读取 Claude hook 记录的 status file 中的 `sessionId`、`status`、`statusUpdatedAt` 和 `procStart`；文件缺失、不可读、属于其他 session 或格式错误时不做改变。
 
-`Send`、`Halt`、`Answer` 在来源存在时携带 `from`（命令运行的 pane）和 `by`（调用命令的 agent，包括 `agent`，以及已知时的 `session`、`subagent`），见 [Agent 协作](Agent-Collaboration-zh-CN)。
+`Send`、`Halt`、`Answer`、`Owes` 在来源存在时携带 `from`（命令运行的 pane）和 `by`（调用命令的 agent，包括 `agent`，以及已知时的 `session`、`subagent`），见 [Agent 协作](Agent-Collaboration-zh-CN)。
 
 变更先写入它所在的位置（session 的 record 或 pane 的 options），再记入日志，best effort：若做出变更的 tmag 进程在记日志前退出，该 session 的下一个 event 或下一个 snapshot 会报告它。客户端将 events 应用到 snapshot，并在每个 `panes` document 到达时替换 pane 列表，即可保持最新；已应用过的 event 再次到达不会产生影响。
 
@@ -150,4 +153,4 @@ Answer hook 在 `/tmp/tmag-<uid>` 下监听自己的 socket；与 tmux 对待自
 
 `tmag uninstall` 会打印准确的移除步骤。
 
-<!-- Translation source: Architecture-and-Contracts.md @ dae695b99d45f644265afa320890defc7cbeb130 -->
+<!-- Translation source: Architecture-and-Contracts.md @ 6a2a9083faddd339e1510d8b1eec99a54791c8b1 -->
