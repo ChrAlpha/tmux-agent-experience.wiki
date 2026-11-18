@@ -204,7 +204,7 @@ Pi 和 oh-my-pi 只能在 agent 内回应：Pi 的对话框属于打开它的 ex
 
 `tmag start <agent|template> [--dir D] [--worktree BRANCH] [--wait | --reply] [--timeout D] [--json] [text | -]` 在它所在 pane 的旁边、同一 session 中打开一个 tmux window，在其中运行 agent，agent 会替换掉该 window 的 shell。`agent` 为 `claude`、`codex`、`pi` 或 `omp`；模板是用户设置为 `@tmag-start-NAME` 的命令，第一个词必须运行其中之一，`tmag start NAME` 即运行它。目录为 `--dir`，默认为该 pane 的目录；`--worktree BRANCH` 使用仓库在 `@tmag-worktrees`（默认为主 worktree 下的 `.worktrees`）下对应该分支的 worktree：git 已列出且位于该分支的那个，或由 tmag 新建（新分支从该目录的 `HEAD` 创建）。tmag 从不删除 worktree，也拒绝已存在但不是该分支 worktree 的路径。
 
-它会等到 pane 显示出 agent 的 session，记录 `Start` 事件（谁启动、哪个 pane、哪个目录、哪个模板），再像 `send` 一样交出 prompt，包括 `--wait` 或 `--reply`、第一行、义务和各道门。Codex 从第一个 prompt 起才显示 session：tmag 先给它一个固定的 prompt，待那个 turn 结束后再交出任务。prompt 及其发送者在打开 window 之前就会检查。在 `--timeout`（默认两分钟）内未显示 session 的 pane（例如停在 trust 对话框或登录上）以 `4` 退出并保留。agent 已启动、但 prompt 随后失败的 start，会在错误中（`--json` 时在 `started` 中）给出该 session；此时应对它运行 `tmag send`，不要再次 `tmag start`。
+它会等到 pane 显示出 agent 的 session，记录 `Start` 事件（谁启动、哪个 pane、哪个目录、哪个模板），再像 `send` 一样交出 prompt，包括 `--wait` 或 `--reply`、第一行、义务和各道门。Codex 从第一个 prompt 起才显示 session：tmag 先给它一个固定的 prompt，待那个 turn 结束后再交出任务。prompt 及其发送者在打开 window 之前就会检查。在 `--timeout`（默认两分钟）内未显示 session 的 pane（例如停在 trust 对话框或登录上）会保持打开。`tmag start` 以 `4` 退出，JSON 错误文档的 `pane` 字段给出 tmux server 和 pane ID。客户端可以读取该 pane 的屏幕，再用 `keys` 回应对话框。agent 已启动、但 prompt 随后失败的 start，会在错误中（`--json` 时在 `started` 中）给出该 session；此时应对它运行 `tmag send`，不要再次 `tmag start`。
 
 ## 替用户输入
 
@@ -222,4 +222,4 @@ Pi 和 oh-my-pi 只能在 agent 内回应：Pi 的对话框属于打开它的 ex
 
 这些 agents 在空输入框中连按两次 Escape 都会打开菜单，因此一次中断后，直到 agent 再次上报或经过 90 秒，都会拒绝再次中断。Codex 随后上报 `Interrupt`，Pi 和 oh-my-pi 上报被中止 turn 的结束，session 变为 idle。处于 blocked 的 Pi 或 oh-my-pi 收到 Escape 时会拒绝其对话框，并由 agent 自行决定 turn 是否继续，随后上报其结果。Claude Code 不上报，连 idle 通知也没有，因此 tmag 记录已投递的结果：`Halt` event 将 session 标记为 idle，请求标记为已拒绝。
 
-<!-- Translation source: CLI-Reference.md @ b26a0c5c70e50b928402286e350a093d42210a49 -->
+<!-- Translation source: CLI-Reference.md @ 10a61c4f9e11e8dea2e797e89fb4386c765826af -->
