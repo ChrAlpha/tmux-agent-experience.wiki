@@ -362,7 +362,9 @@ gates. Codex shows its session only from its first prompt: tmag gives it a
 fixed one of its own, then the task once that turn is over. A prompt and its
 sender are checked before the window opens. A pane that shows no session
 within `--timeout` (two minutes by default), at a trust dialog or a login
-say, exits `4` and stays. A start whose agent started and whose prompt then
+say, stays open. The command exits `4`; its JSON error document includes
+`pane` with the tmux server and pane ID. A client can read that pane's
+screen and use `keys` to answer the dialog. A start whose agent started and whose prompt then
 failed names the session in its error, and in `started` with `--json`; run
 `tmag send` on it, never `tmag start` again.
 
