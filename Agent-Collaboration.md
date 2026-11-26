@@ -50,7 +50,8 @@ EOF
 `tmag start` waits until the new agent shows its session, then delivers the
 prompt as `tmag send` does (see [Starting](CLI-Reference#starting)).
 `--worktree BRANCH` gives it a git worktree of its own, so it changes none of
-the caller's files. To see what a peer in the same repository changed before
+the caller's files, and `--name NAME` names its window, which the person sees
+in tmux and an agent uses as its target. To see what a peer in the same repository changed before
 touching its files, an agent runs `tmag changes ID`; `tmag inspect ID` shows
 the title the peer set for what it works on.
 
@@ -100,10 +101,16 @@ ask for one, and a reply answers only an ask for one (see below).
 
 ## Asks and answers
 
-Agents work as a flat team: any agent may ask any other, and none is
-another's parent. Who started a session is history, in the events; tmux and
-the person keep it running, in a window that stays until closed. What a
-parent would give, tmag gives per ask:
+Agents' relations are flat: any agent may ask any other, and none is
+another's parent. Who started a session is its `started_by`, which grants
+nothing; tmux and the person keep it running, in a window that stays until
+closed. What a parent would give, tmag gives per ask:
+
+- `tmag list` marks each session with the agent session that started it
+  and, for an agent that runs it, how the session is tied to it: `started by
+  you`, `owes you`, `you owe it`. `tmag list --mine` lists only the agent's
+  own session and those tied to it, with their windows' names, which is how
+  an agent finds the peers it runs again after its context was summarized.
 
 - An agent's `send --reply` or `send --wait` is owed to it until answered.
   The receiver's `owes` in `tmag list --json` names the asker, the `kind`

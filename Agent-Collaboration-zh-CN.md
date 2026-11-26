@@ -22,7 +22,7 @@ Review the parser in internal/parse.go and list the bugs you find.
 EOF
 ```
 
-`tmag start` 会等到新 agent 显示出自己的 session，再像 `tmag send` 一样投递 prompt（见 [启动](CLI-Reference-zh-CN#启动)）。`--worktree BRANCH` 让它在自己的 git worktree 中工作，不会改动调用者的文件。动手前想知道同一仓库里的 peer 改了什么，agent 可以运行 `tmag changes ID`；`tmag inspect ID` 会显示 peer 为自己的工作设置的标题。
+`tmag start` 会等到新 agent 显示出自己的 session，再像 `tmag send` 一样投递 prompt（见 [启动](CLI-Reference-zh-CN#启动)）。`--worktree BRANCH` 让它在自己的 git worktree 中工作，不会改动调用者的文件；`--name NAME` 为它的 window 命名，用户在 tmux 中能看到这个名字，agent 也能用它作为 target。动手前想知道同一仓库里的 peer 改了什么，agent 可以运行 `tmag changes ID`；`tmag inspect ID` 会显示 peer 为自己的工作设置的标题。
 
 Prompt 本身不带可信的发送者信息。因此 agent 发送 prompt 时，tmag 根据已证明的调用者身份写入第一行，说明发送它的 agent、session 及回复方式。没有 skill 的 agent 也能遵循：
 
@@ -43,7 +43,9 @@ Prompt 本身不带可信的发送者信息。因此 agent 发送 prompt 时，t
 
 ## Asks and answers
 
-Agents 组成一个扁平团队：任何 agent 都可以向其他 agent 发起 ask，没有谁是谁的 parent。谁启动了哪个 session 只是事件里的历史；tmux 和用户负责让它持续运行，它所在的 window 在关闭前一直保留。parent 能提供的东西，tmag 按每一次 ask 提供：
+Agents 之间的关系是扁平的：任何 agent 都可以向其他 agent 发起 ask，没有谁是谁的 parent。谁启动了某个 session 记在它的 `started_by` 里，但不赋予任何权限；tmux 和用户负责让它持续运行，它所在的 window 在关闭前一直保留。parent 能提供的东西，tmag 按每一次 ask 提供：
+
+- `tmag list` 为每个 session 标出启动它的 agent session；调用方是运行这些 session 的 agent 时，还标出它们与调用方的关系：`started by you`、`owes you`、`you owe it`。`tmag list --mine` 只列出该 agent 自己的 session 和与它有关系的 session，并带上它们 window 的名字；agent 的上下文被总结后，就靠它重新找到自己运行的 peer。
 
 - agent 的 `send --reply` 或 `send --wait` 在得到回答之前一直是对方欠它的。`tmag list --json` 中接收方的 `owes` 列出请求方、`kind`（`reply` 或 `final`）、`depth` 和开始时间。用户的 prompt 不产生欠账。一个 session 最多欠 16 个回答，超出的 ask 会被拒绝，代码为 `owing`。
 - `tmag reply` 结清该 agent 欠请求方的最早一次 reply ask；它在投递前先认领这次 ask，因此同时发出的两个 reply 只会回答它一次。对没有请求 reply 的 agent，或用 `send --wait` 请求、要从最终消息读取回答的 agent 发送 reply，会被拒绝，代码为 `unasked`。`send --wait` 的 ask 在它启动的 turn 结束时结清。

@@ -8,11 +8,11 @@ Agent hooks 和装有 `tmag-peers` skill 的 agents 会自行找到插件的 bin
 
 ```console
 $ tmag list
-TARGET     PANE  AGENT   STATE                FOR  ID        CWD
-work:1.0   %3    claude  blocked (permission) 12s  1787a44e  ~/src/api
-work:2.0   %7    codex   idle                 4m   01a19fda  ~/src/web
-work:3.0   %9    codex   unknown              -    -         ~/src/web
--          -     claude  working (background) 2m   5c2e90b1  ~/src/api
+TARGET     WINDOW  PANE  AGENT   STATE                FOR  ID                              CWD
+work:1.0   api     %3    claude  blocked (permission) 12s  1787a44e                        ~/src/api
+work:2.0   review  %7    codex   idle                 4m   01a19fda (started by 1787a44e)  ~/src/web
+work:3.0   codex   %9    codex   unknown              -    -                               ~/src/web
+-          -       -     claude  working (background) 2m   5c2e90b1                        ~/src/api
 
 $ tmag send 01a19fda --wait "Review the diff in HEAD and list risky changes"
 01a19fda idle
@@ -32,7 +32,9 @@ $ tmag wait --asked --all      # an agent: until every peer it asked has settled
 $ tmag watch                   # JSON lines: a snapshot, then every change
 ```
 
-每行对应一个运行 agent 的 pane，其后列出没有 pane 显示的 sessions，例如 Claude Code 后台 session。Target 可以是 session id 或至少 4 个字符的唯一前缀，也可以是 tmux 所称的 pane：当前 tmux server 上 tmux 接受的任何 target-pane（`%N`、`list` 打印的 `work:1.0`、window 名称、`{last}`），由 tmux 自己解析；或带 socket 名称（与 `tmux -L` 相同）或路径的 `SERVER:%N`，`list` 打印其他 server 的 pane 时即用此形式。对尚未显示 session 的 pane 执行 `wait`，会一直等到其中的 agent 显示出 session——刚在其中启动的 agent 从第一次 hook 起就会显示；在此之前，其他命令对该 pane 一律以 `unbound` 拒绝。
+每行对应一个运行 agent 的 pane，其后列出没有 pane 显示的 sessions，例如 Claude Code 后台 session。WINDOW 是 tmux 为该 pane 所在 window 起的名字。ID 后的标注：调用方自己的 session 标 `(you)`；其他 session 标出启动它的 agent session（`started by ID` 或 `started by you`），调用方是 agent 时还标出它与调用方的关系：`owes you`、`you owe it`。`tmag list --mine` 只列出调用方自己的 session、它启动的 session、欠它回答的 session 和它欠其回答的 session，以及显示它们的 pane；人，或 tmag 无法证明其 session 的 agent，会得到用法错误。
+
+Target 可以是 session id 或至少 4 个字符的唯一前缀；调用方所在 tmux session 中某个 window 的确切名称，没有 window 叫这个名字时则是某个 session 的确切名称；也可以是 tmux 所称的 pane：当前 tmux server 上 tmux 接受的任何 target-pane（`%N`、`list` 打印的 `work:1.0`、`{last}`），由 tmux 自己解析；或带 socket 名称（与 `tmux -L` 相同）或路径的 `SERVER:%N`，`list` 打印其他 server 的 pane 时即用此形式。名称从不按前缀或模式匹配，多个 window 共用的名称视为有歧义；session id 及其前缀优先匹配。对尚未显示 session 的 pane 执行 `wait`，会一直等到其中的 agent 显示出 session——刚在其中启动的 agent 从第一次 hook 起就会显示；在此之前，其他命令对该 pane 一律以 `unbound` 拒绝。
 
 `tmag wait [<target>...] [--asked] [--all] [--for STATES] [--timeout D] [--json]` 可同时等待多个 session：其中任意一个（或 `--all` 时全部）到达指定状态即返回。每个目标都必须已显示 session；尚未显示 session 的 pane 需单独等待。`--asked` 会加入所有欠调用方回答的 session（见 [Asks and answers](Agent-Collaboration-zh-CN#asks-and-answers)），它们结清欠调用方的每一个 ask 或进入 blocked 时即算到达；已结束的 session 也算到达。每个到达的 session 打印一行：`ID settled, STATE` 或 `ID ended`；`--json` 时输出 `{"reached":[…]}`；超时以 `4` 退出。
 
@@ -202,9 +204,9 @@ Pi 和 oh-my-pi 只能在 agent 内回应：Pi 的对话框属于打开它的 ex
 
 ## 启动
 
-`tmag start <agent|template> [--dir D] [--worktree BRANCH] [--wait | --reply] [--timeout D] [--json] [text | -]` 在它所在 pane 的旁边、同一 session 中打开一个 tmux window，在其中运行 agent，agent 会替换掉该 window 的 shell。`agent` 为 `claude`、`codex`、`pi` 或 `omp`；模板是用户设置为 `@tmag-start-NAME` 的命令，第一个词必须运行其中之一，`tmag start NAME` 即运行它。目录为 `--dir`，默认为该 pane 的目录；`--worktree BRANCH` 使用仓库在 `@tmag-worktrees`（默认为主 worktree 下的 `.worktrees`）下对应该分支的 worktree：git 已列出且位于该分支的那个，或由 tmag 新建（新分支从该目录的 `HEAD` 创建）。tmag 从不删除 worktree，也拒绝已存在但不是该分支 worktree 的路径。
+`tmag start <agent|template> [--dir D] [--worktree BRANCH] [--name NAME] [--wait | --reply] [--timeout D] [--json] [text | -]` 在它所在 pane 的旁边、同一 session 中打开一个 tmux window，在其中运行 agent，agent 会替换掉该 window 的 shell。`agent` 为 `claude`、`codex`、`pi` 或 `omp`；模板是用户设置为 `@tmag-start-NAME` 的命令，第一个词必须运行其中之一，`tmag start NAME` 即运行它。目录为 `--dir`，默认为该 pane 的目录；`--worktree BRANCH` 使用仓库在 `@tmag-worktrees`（默认为主 worktree 下的 `.worktrees`）下对应该分支的 worktree：git 已列出且位于该分支的那个，或由 tmag 新建（新分支从该目录的 `HEAD` 创建）。tmag 从不删除 worktree，也拒绝已存在但不是该分支 worktree 的路径。`--name NAME` 为 window 命名，否则 tmux 以 agent 命名：最多 32 个字母、数字、`-` 和 `_`，以字母或数字开头，且不能只由 session id 所用的 `0-9`、`a-f` 和 `-` 组成。该 session 中已有 window 使用的名称会被拒绝，不打开 window；tmux 在打开 window 的同时做出判断，因此两个同时进行的 start 不会都拿到同一个名称。start 之前就被占用的名称不会新建 worktree；在新建 worktree 期间被其他 window 占用的名称同样会被拒绝，错误信息会给出保留下来的 worktree。
 
-它会等到 pane 显示出 agent 的 session，记录 `Start` 事件（谁启动、哪个 pane、哪个目录、哪个模板），再像 `send` 一样交出 prompt，包括 `--wait` 或 `--reply`、第一行、义务和各道门。Codex 从第一个 prompt 起才显示 session：tmag 先给它一个固定的 prompt，待那个 turn 结束后再交出任务。prompt 及其发送者在打开 window 之前就会检查。在 `--timeout`（默认两分钟）内未显示 session 的 pane（例如停在 trust 对话框或登录上）会保持打开。`tmag start` 以 `4` 退出，JSON 错误文档的 `pane` 字段给出 tmux server 和 pane ID。客户端可以读取该 pane 的屏幕，再用 `keys` 回应对话框。agent 已启动、但 prompt 随后失败的 start，会在错误中（`--json` 时在 `started` 中）给出该 session；此时应对它运行 `tmag send`，不要再次 `tmag start`。
+它会等到 pane 显示出 agent 的 session，记录 `Start` 事件（谁启动、哪个 pane、哪个目录、哪个模板）；若此前没有 agent 对该 session 的 start 记下过自己，还会把发起这次 start、且 tmag 能证明其 session 的 agent session 记为它的 `started_by`，并记录 `StartedBy` 事件：以最先拿到该 session 锁的那次 start 为准；人、owner client 或无法证明身份的 agent 发起的 start 不记录，这个位置继续保留；之后像 `send` 一样交出 prompt，包括 `--wait` 或 `--reply`、第一行、义务和各道门。Codex 从第一个 prompt 起才显示 session：tmag 先给它一个固定的 prompt，待那个 turn 结束后再交出任务。prompt 及其发送者在打开 window 之前就会检查。在 `--timeout`（默认两分钟）内未显示 session 的 pane（例如停在 trust 对话框或登录上）会保持打开。`tmag start` 以 `4` 退出，JSON 错误文档的 `pane` 字段给出 tmux server 和 pane ID。客户端可以读取该 pane 的屏幕，再用 `keys` 回应对话框。agent 已启动、但 prompt 随后失败的 start，会在错误中（`--json` 时在 `started` 中）给出该 session；此时应对它运行 `tmag send`，不要再次 `tmag start`。
 
 ## 替用户输入
 
@@ -214,7 +216,7 @@ Pi 和 oh-my-pi 只能在 agent 内回应：Pi 的对话框属于打开它的 ex
 
 `tmag changes <target> [--file PATH] [--json]` 列出 agent 目录的工作区相对 `HEAD`（尚无提交时相对空树）的改动，包括未跟踪的文件，附 git 的两字符状态，以及 git 能统计时的增删行数；列表被截断时会注明（`truncated`）。`--file` 打印单个文件的 patch，截断于 1 MiB：路径从仓库根目录起按字面理解，须是不经过符号链接的单个文件。tmag 在被询问时从 git 读取，不运行仓库配置所指定的任何程序，也不保存任何内容。
 
-`tmag inspect` 还会显示 agent 为自己的 pane 设置的标题，即它自述正在做的事；`--json` 中为 `title`。
+`tmag inspect` 还会显示 agent 为自己的 pane 设置的标题，即它自述正在做的事；`--json` 中为 `title`。文本输出还会给出启动它的 agent session（`started by:`）和它欠下的每个回答（`owes:`，含请求方、类型和深度）。
 
 ## 中断
 

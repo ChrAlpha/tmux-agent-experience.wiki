@@ -61,6 +61,7 @@ Every JSON document carries `"schema": "tmag/v2"`.
       "server": "/tmp/tmux-1000/default",
       "id": "%3",
       "target": "work:1.0",
+      "window": "api",
       "cwd": "/home/me/src/api",
       "command": "claude",
       "agent": "claude",
@@ -93,6 +94,12 @@ owes agents that asked it with `send --reply` (`kind` `reply`) or `send
 --wait` (`final`), oldest first: each names its asker in `to` (`agent` and
 `session`), its `depth`, the `turn` a final ask started once the session
 reported it, and `since` (see [Asks and answers](Agent-Collaboration#asks-and-answers)).
+`started_by` is the first proven agent session (`agent` and `session`) whose
+`tmag start` of the session recorded itself, kept from then on, a session a
+template resumed included; a person's start, an owner client's, and that of
+an agent whose session tmag cannot prove record none and leave the place to
+a later agent's start.
+A pane's `window` is tmux's current name of its window.
 A pane without `session` runs an agent tmag has no proof for.
 `caller` is who ran the command: its pane, and `by` the agent whose tool ran
 it, as in events.
@@ -105,8 +112,8 @@ or exits in a pane, a pane moves or closes, a pane switches between a
 session's main agent and a subagent). Events carry `seq`, `time`, `agent`,
 `session` and `event`. An event with `state` reports the session in full:
 `state`, `kind`, `reason`, `turn`, `cwd`, `runtime`, `transcript`,
-`subagents`, `capabilities`, `requests` and `owes` are then what the session
-is, and a field left out is empty. Every change to any
+`subagents`, `capabilities`, `requests`, `owes` and `started_by` are then what
+the session is, and a field left out is empty. Every change to any
 of them is such an event. `event` is the hook's name (for Pi and oh-my-pi,
 the agent's own name for the event tmag's extension reports), `SessionEnd`
 for a session that ended, whatever the agent calls that, or one of:
@@ -122,6 +129,7 @@ for a session that ended, whatever the agent calls that, or one of:
 | `Exit` | The session's process exited without `SessionEnd`; the session is gone. |
 | `Owes` | What the session owes changed outside its hooks and a prompt to it: its reply settled an ask, its asker ended, or a prompt it was not given took its ask back. Reports the session. |
 | `Start` | `tmag start` started the session's agent in `pane`, in `cwd`, by `template` when one. |
+| `StartedBy` | After a `Start`, the agent session that started the session, now its `started_by`. Reports the session. |
 | `Keys` | A person typed into `pane` with `tmag keys`: `keys` keys after `bytes` of text, never the text. |
 
 `SessionEnd` and `Exit` list in `owes` what the session ended owing. A

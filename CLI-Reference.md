@@ -10,11 +10,11 @@ Agent hooks find the plugin's binary on their own, and so do agents with the
 
 ```console
 $ tmag list
-TARGET     PANE  AGENT   STATE                FOR  ID        CWD
-work:1.0   %3    claude  blocked (permission) 12s  1787a44e  ~/src/api
-work:2.0   %7    codex   idle                 4m   01a19fda  ~/src/web
-work:3.0   %9    codex   unknown              -    -         ~/src/web
--          -     claude  working (background) 2m   5c2e90b1  ~/src/api
+TARGET     WINDOW  PANE  AGENT   STATE                FOR  ID                              CWD
+work:1.0   api     %3    claude  blocked (permission) 12s  1787a44e                        ~/src/api
+work:2.0   review  %7    codex   idle                 4m   01a19fda (started by 1787a44e)  ~/src/web
+work:3.0   codex   %9    codex   unknown              -    -                               ~/src/web
+-          -       -     claude  working (background) 2m   5c2e90b1                        ~/src/api
 
 $ tmag send 01a19fda --wait "Review the diff in HEAD and list risky changes"
 01a19fda idle
@@ -35,12 +35,23 @@ $ tmag watch                   # JSON lines: a snapshot, then every change
 ```
 
 Each row is a pane running an agent, followed by sessions no pane shows,
-such as a Claude Code background session. A target is a session id or a
-unique prefix of at least 4 characters, or a pane as tmux names it: any
-target-pane tmux takes on the current server (`%N`, the `work:1.0` that `list`
-prints, a window name, `{last}`), which tmux itself resolves, or `SERVER:%N`
-with a socket name (as for `tmux -L`) or path, as `list` prints a pane of
-another server. `wait` on a pane that shows no session yet lasts until its
+such as a Claude Code background session. WINDOW is tmux's name for the
+pane's window. An id is marked `(you)` for the caller's own session, and
+otherwise with the agent session that started it, `started by ID` or
+`started by you`, and, for an agent calling, how the session is tied to it:
+`owes you`, `you owe it`. `tmag list --mine` lists only the caller's
+session, the sessions it started, those that owe it an answer and those it
+owes one, and the panes that show them; a person, or an agent tmag proves
+no session of, gets a usage error.
+
+A target is a session id or a unique prefix of at least 4 characters; the
+exact name of a window in the tmux session the caller runs in, or of a
+session when no window has it; or a pane as tmux names it: any target-pane
+tmux takes on the current server (`%N`, the `work:1.0` that `list` prints,
+`{last}`), which tmux itself resolves, or `SERVER:%N` with a socket name (as
+for `tmux -L`) or path, as `list` prints a pane of another server. A name
+never matches by prefix or pattern, and one that several windows share is
+ambiguous; session ids and their prefixes are tried first. `wait` on a pane that shows no session yet lasts until its
 agent shows one, as an agent started there a moment ago does from its first
 hook; until then the other verbs refuse the pane `unbound`.
 
@@ -343,20 +354,32 @@ network request reaches no hook, and can be answered only in the agent.
 
 ## Starting
 
-`tmag start <agent|template> [--dir D] [--worktree BRANCH] [--wait | --reply]
-[--timeout D] [--json] [text | -]` opens a tmux window beside the pane it runs
-in, in that pane's session, and runs the agent there, which replaces the
-window's shell. `agent` is `claude`, `codex`, `pi` or `omp`; a template is a
+`tmag start <agent|template> [--dir D] [--worktree BRANCH] [--name NAME]
+[--wait | --reply] [--timeout D] [--json] [text | -]` opens a tmux window
+beside the pane it runs in, in that pane's session, and runs the agent there,
+which replaces the window's shell. `agent` is `claude`, `codex`, `pi` or `omp`; a template is a
 command the person set as `@tmag-start-NAME`, whose first word runs one of
 them, and `tmag start NAME` runs it. The directory is `--dir`, by default the
 pane's; `--worktree BRANCH` uses the repository's worktree for that branch
 under `@tmag-worktrees` (`.worktrees` in the main worktree by default): one
 git lists there on that branch, or one tmag adds, from the directory's
 `HEAD` if the branch is new. tmag never removes one, and refuses a path that
-exists and is no worktree on that branch.
+exists and is no worktree on that branch. `--name NAME` names the window,
+which tmux otherwise names after the agent: up to 32 letters, digits, `-` and
+`_`, starting with a letter or digit, and not only `0-9`, `a-f` and `-`, which
+a session id is made of. A name a window of the session has is refused and
+opens no window; tmux decides it as it opens the window, so two starts at
+once cannot both take one. A name taken before the start adds no worktree;
+one another window takes while the worktree is added is refused too, and
+the error names the worktree that stays.
 
 It waits until the pane shows the agent's session, logs a `Start` event (who
-started it, the pane, the directory, the template), and gives it the prompt
+started it, the pane, the directory, the template), and, when no agent's
+start of the session recorded itself before, keeps the agent session that
+runs it, if tmag proves one, as its `started_by` and logs a `StartedBy`
+event: the first such start to take the session's lock records itself, a
+person's, an owner client's or an unproven agent's records nothing and
+leaves the place open. It gives it the prompt
 as `send` does, with `--wait` or `--reply`, its first line, obligation and
 gates. Codex shows its session only from its first prompt: tmag gives it a
 fixed one of its own, then the task once that turn is over. A prompt and its
@@ -399,7 +422,9 @@ symbolic link. tmag reads them from git when asked, runs no program the
 repository's configuration names, and keeps nothing.
 
 `tmag inspect` also shows the title the agent set for its pane, what it
-works on as it says; `--json` carries it as `title`.
+works on as it says; `--json` carries it as `title`. Its text names the agent
+session that started it (`started by:`) and each answer it owes (`owes:`,
+with the asker, the kind and the depth).
 
 ## Interrupting
 

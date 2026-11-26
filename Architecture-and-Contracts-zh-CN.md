@@ -47,6 +47,7 @@
       "server": "/tmp/tmux-1000/default",
       "id": "%3",
       "target": "work:1.0",
+      "window": "api",
       "cwd": "/home/me/src/api",
       "command": "claude",
       "agent": "claude",
@@ -62,7 +63,7 @@
 
 `transcript` 是 agent 写入 session transcript 的位置，使用 agent 自己的格式（`claude-jsonl`、`codex-rollout`，或 Pi 和 oh-my-pi session 文件使用的 `pi-jsonl`）。tmag 仅报告路径，文件在第一个 turn 前可能尚不存在。`subagents` 列出 session 正在运行的 subagents。Turn 失败时，session 的 `reason` 说明结束原因，kind 为 `error`。Kind 是开放集合：客户端应接受自己不认识的值。Claude Code、Codex 或 Pi 压缩 working turn 的上下文时，tmag 会加上 kind `compacting`；对 idle session 手动 compaction 会显示 `working (compacting)`，完成后回到 idle。
 
-`capabilities` 列出 tmag 可投递给该 session 的操作，见[控制](CLI-Reference-zh-CN#控制)；每次使用仍会重新检查 gate，使用 inbox 时还必须是 session 记录的 socket。`requests` 是 session 正在等待回应的请求，见[回应请求](CLI-Reference-zh-CN#回应请求)。`owes` 是该 session 欠那些以 `send --reply`（`kind` 为 `reply`）或 `send --wait`（`final`）向它发起 ask 的 agents 的回答，按时间先后排列：每项在 `to` 中给出请求方（`agent` 和 `session`），以及 `depth`、final ask 启动的 `turn`（session 上报后才有）和 `since`，见 [Asks and answers](Agent-Collaboration-zh-CN#asks-and-answers)。Pane 没有 `session` 字段，表示其中运行的 agent 与 session 之间缺少可证明的关联。
+`capabilities` 列出 tmag 可投递给该 session 的操作，见[控制](CLI-Reference-zh-CN#控制)；每次使用仍会重新检查 gate，使用 inbox 时还必须是 session 记录的 socket。`requests` 是 session 正在等待回应的请求，见[回应请求](CLI-Reference-zh-CN#回应请求)。`owes` 是该 session 欠那些以 `send --reply`（`kind` 为 `reply`）或 `send --wait`（`final`）向它发起 ask 的 agents 的回答，按时间先后排列：每项在 `to` 中给出请求方（`agent` 和 `session`），以及 `depth`、final ask 启动的 `turn`（session 上报后才有）和 `since`，见 [Asks and answers](Agent-Collaboration-zh-CN#asks-and-answers)。`started_by` 是第一个以 `tmag start` 启动该 session 并记下自己的、经证明的 agent session（`agent` 和 `session`），此后一直保留，模板恢复的 session 也一样；人、owner client，以及 tmag 无法证明其 session 的 agent 发起的 start 不记录它，这个位置留给之后某个 agent 的 start。Pane 的 `window` 是 tmux 当前为其 window 起的名字。Pane 没有 `session` 字段，表示其中运行的 agent 与 session 之间缺少可证明的关联。
 
 `caller` 表示命令调用者：所在 pane，以及在 agent tool 中调用时的 `by`，含义与 events 相同。
 
@@ -72,7 +73,7 @@
 2. 对 `seq` 之后的每个 event，输出 `{"type":"event","event":{…}}`。
 3. Pane 列表变化时输出 `{"type":"panes","panes":[…]}`，包括 agent 在 pane 中启动或退出、pane 移动或关闭、pane 在 session 的 main agent 和 subagent 之间切换。
 
-Events 包含 `seq`、`time`、`agent`、`session` 和 `event`。带有 `state` 的 event 完整报告 session：此时 `state`、`kind`、`reason`、`turn`、`cwd`、`runtime`、`transcript`、`subagents`、`capabilities`、`requests` 和 `owes` 表示完整当前值，省略的字段视为空值。这些内容的每次变化都会产生此类 event。
+Events 包含 `seq`、`time`、`agent`、`session` 和 `event`。带有 `state` 的 event 完整报告 session：此时 `state`、`kind`、`reason`、`turn`、`cwd`、`runtime`、`transcript`、`subagents`、`capabilities`、`requests`、`owes` 和 `started_by` 表示完整当前值，省略的字段视为空值。这些内容的每次变化都会产生此类 event。
 
 `event` 为 hook 名称（对于 Pi 和 oh-my-pi，是 tmag extension 所上报事件在 agent 中的名称）；session 结束时为 `SessionEnd`，无论 agent 如何称呼这一事件；或以下值：
 
@@ -87,6 +88,7 @@ Events 包含 `seq`、`time`、`agent`、`session` 和 `event`。带有 `state` 
 | `Exit` | Session 进程未上报 `SessionEnd` 就退出；session 已结束。 |
 | `Owes` | Session 的欠账在其 hooks 和发给它的 prompt 之外发生变化：它的 reply 结清了一次 ask、请求方已结束，或一次未被接收的 prompt 撤回了它的 ask。报告该 session。 |
 | `Start` | `tmag start` 在 `pane` 中、于 `cwd` 启动了该 session 的 agent，使用模板时带 `template`。 |
+| `StartedBy` | 紧随 `Start` 之后，给出启动该 session 的 agent session，即此后的 `started_by`。完整报告 session。 |
 | `Keys` | 用户通过 `tmag keys` 向 `pane` 输入：在 `bytes` 字节文本之后按了 `keys` 个键，从不记录文本。 |
 
 `SessionEnd` 和 `Exit` 在 `owes` 中列出该 session 结束时欠下的回答。tmag 以自己名义发给请求方的通知，其 `Send` 携带 `notice`（所告知的结束事件的 `seq`），且没有 `by`。
