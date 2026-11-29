@@ -28,6 +28,7 @@ $ tmag request 1787 3f9c2a01b6d4             # what an open request asks
 $ tmag answer 1787 3f9c2a01b6d4 allow        # or: deny --message "not now"
 $ tmag read %3 --lines 40      # recent pane output
 $ tmag changes 01a1            # what its directory changed against HEAD
+$ tmag changes 01a1 --base main # all its branch changed since it left main
 $ tmag start codex --worktree fix/login "Fix the login redirect"
 $ tmag wait 1787 --for idle    # block until the session is idle
 $ tmag wait --asked --all      # an agent: until every peer it asked has settled
@@ -412,7 +413,7 @@ much was typed, never what.
 
 ## Changes
 
-`tmag changes <target> [--file PATH] [--json]` lists what the working tree
+`tmag changes <target> [--base REF] [--file PATH] [--json]` lists what the working tree
 of the agent's directory changed against `HEAD`, or against nothing before
 a first commit, untracked files included, with git's two status letters and
 the lines added and removed where git counts them; a list cut short says
@@ -420,6 +421,19 @@ so (`truncated`). `--file` prints one file's patch, cut at 1 MiB: a path
 from the repository's top, taken literally, of one file reached through no
 symbolic link. tmag reads them from git when asked, runs no program the
 repository's configuration names, and keeps nothing.
+
+An agent that commits as it goes leaves little against `HEAD`. `--base REF`,
+a branch, tag or commit of its repository such as the branch its main
+worktree has checked out, compares instead with the commit where `HEAD`'s
+history meets `REF`'s: the list holds everything the branch changed since,
+committed or not, and none of what `REF` committed since, each file with its
+status against `HEAD` (two spaces for one `HEAD` holds as it is) after how
+it differs from the base (`A`, `M`, `D` or `T`); the counts and `--file`'s
+patch are against the base too. Above the files it names the base and the
+commits `HEAD` made since, newest first, the last 50 of them. A `REF` that
+names no commit, or whose history and `HEAD`'s do not meet, is `no_base`.
+`--json` adds `base` (`ref`, `commit`, `commits` with each `id`, `subject`
+and `at`, and `earlier_commits`) and each file's `since`.
 
 `tmag inspect` also shows the title the agent set for its pane, what it
 works on as it says; `--json` carries it as `title`. Its text names the agent

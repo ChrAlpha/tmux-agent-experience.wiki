@@ -17,6 +17,18 @@ stored. Existing subscriptions close within one second of revocation under a
 responsive authorization store. Accepted control operations finish within their
 existing timeout even if the client disconnects or loses authorization.
 
+A paired device manages them too, without a terminal: `GET /v2/credentials`
+lists them, `POST /v2/credentials/pair` with a `label` makes an invitation
+whose code another device redeems at `POST /v2/pair`, and `POST
+/v2/credentials/revoke` with a `credential` revokes one, the device's own
+included. A device paired that way is paired by the credential that made the
+invitation, as `paired_by` says and `tmag auth list` shows, and lives no
+longer than it: revoking a credential revokes those it paired and those they
+paired, and its open invitation, so a stolen token pairs nothing that outlives
+its revocation. `tmag auth revoke` says what went with it. A store that
+records who paired whom is one an older tmag refuses to read rather than drop
+that record.
+
 Credentials persist in `$XDG_STATE_HOME/tmag/auth/` (default
 `~/.local/state/tmag/auth/`), independently of session realms. `TMAG_AUTH_DIR`
 selects an instance's authorization directory. Separate deployments sharing a
@@ -38,7 +50,8 @@ opens the agent's window beside serve's (see
 [Starting](CLI-Reference#starting)); `keys` types for the owner into a pane
 that still shows the `screen` a `GET /v2/read` with `lines` gave (see
 [Typing for the person](CLI-Reference#typing-for-the-person)). `GET
-/v2/changes` reads what an agent's directory changed. Every control result
+/v2/changes` reads what an agent's directory changed, with `base` since it
+left that branch (see [Changes](CLI-Reference#changes)). Every control result
 reports `via`, the channel that carried it. Owner callers have no agent identity, so
 an owner's prompt carries no sender line. `GET /v2/info` lists the supported
 operation names.
