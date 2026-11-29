@@ -26,6 +26,7 @@ $ tmag request 1787 3f9c2a01b6d4             # what an open request asks
 $ tmag answer 1787 3f9c2a01b6d4 allow        # or: deny --message "not now"
 $ tmag read %3 --lines 40      # recent pane output
 $ tmag changes 01a1            # what its directory changed against HEAD
+$ tmag changes 01a1 --base main # all its branch changed since it left main
 $ tmag start codex --worktree fix/login "Fix the login redirect"
 $ tmag wait 1787 --for idle    # block until the session is idle
 $ tmag wait --asked --all      # an agent: until every peer it asked has settled
@@ -214,7 +215,9 @@ Pi 和 oh-my-pi 只能在 agent 内回应：Pi 的对话框属于打开它的 ex
 
 ## 改动
 
-`tmag changes <target> [--file PATH] [--json]` 列出 agent 目录的工作区相对 `HEAD`（尚无提交时相对空树）的改动，包括未跟踪的文件，附 git 的两字符状态，以及 git 能统计时的增删行数；列表被截断时会注明（`truncated`）。`--file` 打印单个文件的 patch，截断于 1 MiB：路径从仓库根目录起按字面理解，须是不经过符号链接的单个文件。tmag 在被询问时从 git 读取，不运行仓库配置所指定的任何程序，也不保存任何内容。
+`tmag changes <target> [--base REF] [--file PATH] [--json]` 列出 agent 目录的工作区相对 `HEAD`（尚无提交时相对空树）的改动，包括未跟踪的文件，附 git 的两字符状态，以及 git 能统计时的增删行数；列表被截断时会注明（`truncated`）。`--file` 打印单个文件的 patch，截断于 1 MiB：路径从仓库根目录起按字面理解，须是不经过符号链接的单个文件。tmag 在被询问时从 git 读取，不运行仓库配置所指定的任何程序，也不保存任何内容。
+
+边做边提交的 agent，相对 `HEAD` 留下的改动很少。`--base REF` 指定仓库中的一个分支、tag 或 commit（例如主 worktree 检出的分支），改为与 `HEAD` 历史和 `REF` 历史的交汇 commit 比较：列表包含分支自那以后的全部改动，无论是否已提交，但不包含 `REF` 之后自己的提交；每个文件先给出它相对 base 的差异（`A`、`M`、`D` 或 `T`），再给出它相对 `HEAD` 的状态（`HEAD` 中原样存在的文件为两个空格）；增删行数和 `--file` 的 patch 也相对 base。文件列表上方会写明 base，以及 `HEAD` 自那以后的 commits，从新到旧，最多 50 个。`REF` 不对应任何 commit，或它的历史与 `HEAD` 的历史没有交汇时，报错为 `no_base`。`--json` 增加 `base`（`ref`、`commit`、`commits`，每个含 `id`、`subject` 和 `at`，以及 `earlier_commits`），并为每个文件增加 `since`。
 
 `tmag inspect` 还会显示 agent 为自己的 pane 设置的标题，即它自述正在做的事；`--json` 中为 `title`。文本输出还会给出启动它的 agent session（`started by:`）和它欠下的每个回答（`owes:`，含请求方、类型和深度）。
 
@@ -224,4 +227,4 @@ Pi 和 oh-my-pi 只能在 agent 内回应：Pi 的对话框属于打开它的 ex
 
 这些 agents 在空输入框中连按两次 Escape 都会打开菜单，因此一次中断后，直到 agent 再次上报或经过 90 秒，都会拒绝再次中断。Codex 随后上报 `Interrupt`，Pi 和 oh-my-pi 上报被中止 turn 的结束，session 变为 idle。处于 blocked 的 Pi 或 oh-my-pi 收到 Escape 时会拒绝其对话框，并由 agent 自行决定 turn 是否继续，随后上报其结果。Claude Code 不上报，连 idle 通知也没有，因此 tmag 记录已投递的结果：`Halt` event 将 session 标记为 idle，请求标记为已拒绝。
 
-<!-- Translation source: CLI-Reference.md @ 10a61c4f9e11e8dea2e797e89fb4386c765826af -->
+<!-- Translation source: CLI-Reference.md @ d333ac42bbbed98af9273202665b53b3ae196ee6 -->
