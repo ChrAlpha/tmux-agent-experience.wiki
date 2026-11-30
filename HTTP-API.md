@@ -46,20 +46,38 @@ a turn, a working one reads it at its next step, and a Codex daemon thread
 joins its active turn — and carries `text`; `interrupt` stops a running
 turn, and `answer` decides an open request. `start` names an `agent` or a
 `template` and an absolute `dir`, with optional `worktree` and `text`, and
-opens the agent's window beside serve's (see
-[Starting](CLI-Reference#starting)); `keys` types for the owner into a pane
+opens the agent's window beside serve's; with `resume: true` and neither of
+those, it opens the agent's picker of sessions there instead and returns
+once the window opens, its receipt `resume: true` with `pane` and `dir` and
+no session (see [Starting](CLI-Reference#starting)); `keys` types for the owner into a pane
 that still shows the `screen` a `GET /v2/read` with `lines` gave (see
 [Typing for the person](CLI-Reference#typing-for-the-person)). `GET
 /v2/changes` reads what an agent's directory changed, with `base` since it
 left that branch (see [Changes](CLI-Reference#changes)). Every control result
 reports `via`, the channel that carried it. Owner callers have no agent identity, so
 an owner's prompt carries no sender line. `GET /v2/info` lists the supported
-operation names.
+operation names, and says in `notify` whether serve's tmux server tells the
+owner of alerts away from the terminal: its `@tmag-notify` is set and its
+`@tmag-alert` names an alert (see [Notifications](Notifications)); when
+serve cannot read those options, `notify` is absent rather than false. It
+never returns the command, which may hold a secret such as a topic.
 
-When a start times out waiting for the new window to show a session, the
-HTTP response is 504. Its JSON body includes `pane` alongside `error`,
-with the `server` and `id` of the pane that stayed open. A client can read
-that pane and answer a startup dialog there.
+A start waits at most twenty seconds for the new window to show a session,
+where `tmag start` waits two minutes; past that the HTTP response is 504.
+Its JSON body includes `pane` alongside `error`, with the `server` and `id`
+of the pane that stayed open. A client can read that pane and answer a
+startup dialog there. Once the session shows, the prompt in `text` has the
+rest of the operation's two minutes. A start of an agent or template whose
+program serve's `PATH` lacks, a relative entry of it looked up from `dir`,
+is refused with 400 before a window opens. `GET /v2/read` with `lines`
+carries the agent's `title` as `inspect` gives it, read with the screen and
+no part of `screen`; with `turns`, a turn whose reply tmag cut at 16 KiB
+says `cut: true`, and `last=1` gives the reply whole, with its `turn`. A
+command's failure says in its code what a client can tell apart,
+`no_repository` for changes in a directory outside git among them. A target
+that names a pane is `not_found` only once its tmux server listed its panes
+without it; a pane of a server that did not list them is an `error`, after
+which nothing was done.
 
 | Serve flag | Meaning |
 | --- | --- |

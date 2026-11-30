@@ -54,7 +54,8 @@ for `tmux -L`) or path, as `list` prints a pane of another server. A name
 never matches by prefix or pattern, and one that several windows share is
 ambiguous; session ids and their prefixes are tried first. `wait` on a pane that shows no session yet lasts until its
 agent shows one, as an agent started there a moment ago does from its first
-hook; until then the other verbs refuse the pane `unbound`.
+hook; it ends once the pane is gone, or dead as `remain-on-exit` keeps it;
+until then the other verbs refuse the pane `unbound`.
 
 `tmag wait [<target>...] [--asked] [--all] [--for STATES] [--timeout D] [--json]`
 waits on several sessions at once: until any of them, or `--all`, reaches one
@@ -80,9 +81,11 @@ runs:
 Kinds are open: a client accepts one it does not know. A Claude turn that
 ends without a hook, as after Escape, is ended from Claude's own status file
 on the next `tmag list`, snapshot or control check: tmag logs `Idle` and
-applies the same idle transition as an interrupt. Only the file's `sessionId`,
-`status`, `statusUpdatedAt` and `procStart` are read; a missing, unreadable,
-foreign or malformed file changes nothing.
+applies the same idle transition as an interrupt. A permission dialog
+answered in Claude's terminal closes from the same file (see
+[Answering](#answering)). Only the file's `sessionId`, `status`,
+`statusUpdatedAt` and `procStart` are read; a missing, unreadable, foreign or
+malformed file changes nothing.
 
 A session ends with its agent's `SessionEnd` (in Pi and oh-my-pi, when it
 quits or switches to another session), or when the process it runs in exits
@@ -197,8 +200,11 @@ holds so far, and Codex writes it only at the end. A prompt the transcript
 says someone other than the person sent is marked with its sender, such as
 `(peer)` for another session's message or `(task)` for a background task's
 notice. Each text is cut at 16 KiB, and of a turn's prompts the first and
-the last nine are kept. tmag keeps nothing of it. `--json` gives the session and `turns`, each with
-its `id`, its `prompts` (`text`, and `from` when marked) and its `reply`.
+the last nine are kept. tmag keeps nothing of it. `--json` gives the
+session and `turns`, each with its `id`, its `prompts` (`text`, and `from`
+when marked), its `reply`, and `cut: true` when tmag cut that reply at 16
+KiB: an ellipsis at its end does not say so, and `--last` reads the reply
+whole, with its `turn`.
 
 ## Sending
 
@@ -314,12 +320,19 @@ answered with `--answers '{"question text":"chosen label"}'`.
 For Claude Code the plugin's `PermissionRequest` hook is `tmag answer-hook`:
 it reports the prompt like every hook, then waits for `tmag answer` while
 Claude's own dialog is on screen. Whoever answers first decides, in the
-terminal or through tmag; when the dialog is answered in the terminal, the
-hook leaves. It waits in background sessions too, so their prompts can be
-answered with no terminal at all. On any failure, or after 590 seconds, it
-leaves without a word and the dialog alone decides. With `@tmag-answer`
-`off` it does not wait; `answer` is then refused with `unsupported`, for
-every agent.
+terminal or through tmag. Claude Code tells no hook of an answer given in
+its dialog, but its status file shows the dialog closed a moment later, or,
+of several dialogs up at once, once the last is answered: the hook then
+closes the request itself, logging `Working` while the turn goes on or
+`Idle` once it is over, and leaves, and `answer` refuses the request as
+`changed`. After No or Esc Claude Code ends the hook first, and the next
+`tmag list`, snapshot or control check closes the request the same way. A
+subagent's request still closes only as its hooks report it. The hook waits
+in background sessions too, so their prompts can be answered with no
+terminal at all. On any failure, when its agent exits, or after 3590
+seconds, just under an hour, it leaves without a word and the dialog alone
+decides. With `@tmag-answer` `off` it does not wait; `answer` is then
+refused with `unsupported`, for every agent.
 
 For a thread in Codex's daemon, `answer` joins the thread through the
 daemon's control socket, under the same proof as a `send` to the daemon. The daemon replays
@@ -356,11 +369,19 @@ network request reaches no hook, and can be answered only in the agent.
 ## Starting
 
 `tmag start <agent|template> [--dir D] [--worktree BRANCH] [--name NAME]
-[--wait | --reply] [--timeout D] [--json] [text | -]` opens a tmux window
-beside the pane it runs in, in that pane's session, and runs the agent there,
-which replaces the window's shell. `agent` is `claude`, `codex`, `pi` or `omp`; a template is a
+[--wait | --reply] [--timeout D] [--json] [text | -]`, or `tmag start
+<agent|template> --resume [--dir D] [--name NAME] [--json]`, opens a tmux
+window beside the pane it runs in, in that pane's session, and runs the
+agent there, which replaces the window's shell. `agent` is `claude`,
+`codex`, `pi` or `omp`; a template is a
 command the person set as `@tmag-start-NAME`, whose first word runs one of
-them, and `tmag start NAME` runs it. The directory is `--dir`, by default the
+them, and `tmag start NAME` runs it. The window gets the `PATH` tmag runs
+with, and its shell looks a relative entry of it up from the directory the
+window opens in: a start whose program the window would not find there, or
+whose template names a path that is no program, is refused as usage (exit
+`2`) before a window opens, and the line after the error names the agents
+the computer has. In a worktree tmag may yet add, a relative entry counts
+as holding the program. The directory is `--dir`, by default the
 pane's; `--worktree BRANCH` uses the repository's worktree for that branch
 under `@tmag-worktrees` (`.worktrees` in the main worktree by default): one
 git lists there on that branch, or one tmag adds, from the directory's
@@ -388,9 +409,29 @@ sender are checked before the window opens. A pane that shows no session
 within `--timeout` (two minutes by default), at a trust dialog or a login
 say, stays open. The command exits `4`; its JSON error document includes
 `pane` with the tmux server and pane ID. A client can read that pane's
-screen and use `keys` to answer the dialog. A start whose agent started and whose prompt then
-failed names the session in its error, and in `started` with `--json`; run
-`tmag send` on it, never `tmag start` again.
+screen and use `keys` to answer the dialog. An agent that exits at once
+takes its window with it, and the start says that its window closed before
+it showed a session. tmag tells a window closed only from its tmux server's
+own list of panes: while that server does not list them, as one too slow to
+answer does, the start waits on, and ends as the timeout it is, with its
+pane. With tmux's `remain-on-exit` on, which keeps the pane
+dead, the start says so as soon as the pane is dead, with the exit status
+tmux gives, and the pane keeps what the agent printed, for the person to
+see. A start whose agent started and whose prompt then failed names the
+session in its error, and in `started` with `--json`; run `tmag send` on it,
+never `tmag start` again.
+
+With `--resume`, tmag opens the agent's own picker of the sessions it ran in
+the directory instead (`claude --resume`, `codex resume`, `pi --resume`,
+`omp --resume`, after a template's options), and returns once the window
+opens, printing its pane and directory; with `--json`, `{"pane", "dir",
+"seq", "resume": true}`, where `seq` is the log's sequence number before the
+window opened, and no session. The person picks a session there, or with
+`tmag read --lines --json` and `tmag keys`, and it shows as one started in a
+pane does: Claude Code, Pi and oh-my-pi once picked, Codex from the first
+prompt after. No `Start` event is logged. A resume takes neither a prompt
+nor `--worktree`, and only the person works a picker: an agent's resume is
+refused with `agent`.
 
 ## Typing for the person
 
@@ -398,15 +439,20 @@ failed names the session in its error, and in `started` with `--json`; run
 into a pane for a person or an owner client, never an agent (`agent`): what
 tmag carries no verb for, such as a trust dialog, a login or a menu.
 `--screen` is what `tmag read TARGET --lines N --json` gave as `screen`: N
-and a digest of those lines with their colours and the cursor, from the
-same capture as the text it printed; `ansi`, the lines with their colours,
-and `cursor` (`x,y`) in that document show what it tells apart, such as
-which option a menu selects. Right before typing, under the pane's
-lock, tmag takes the same capture again and types only if it matches,
-`changed` otherwise; text is pasted, bracketed and without Enter, then the
-keys are pressed (`Enter`, `Escape`, `Tab`, `BTab`, `Up`, `Down`, `Left`,
-`Right`, `Space`, `BSpace`, `C-c`, `y`, `n`, `0`-`9`; at most 32, after at
-most 4 KiB of text), in one tmux command. tmux has no compare-and-type:
+and a digest of those lines with their colours, the cursor and the pane's
+size, from the same capture as the text it printed; `ansi`, the lines with
+their colours, `cursor` (`x,y`, a cell of the pane counted from 0,0 at its
+top left), and `width` and `height`, the pane's size in cells, in that
+document show what it tells apart, such as which option a menu selects, or
+that the pane was resized. A line the pane wrapped comes as one, longer
+than `width`: a client draws the pane by wrapping it at `width`. `title`,
+when the agent's pane title names its work, is that title as `inspect`
+gives it, from the same capture and no part of `screen`. Right before
+typing, under the pane's lock, tmag takes the same capture again and types
+only if it matches, `changed` otherwise; text is pasted, bracketed and
+without Enter, then the keys are pressed (`Enter`, `Escape`, `Tab`, `BTab`,
+`Up`, `Down`, `Left`, `Right`, `Space`, `BSpace`, `C-c`, `y`, `n`, `0`-`9`;
+at most 32, after at most 4 KiB of text), in one tmux command. tmux has no compare-and-type:
 what the agent draws in between still comes first. A pane whose agent shows
 no session yet takes keys too. The `Keys` event records the pane and how
 much was typed, never what.

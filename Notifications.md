@@ -12,6 +12,9 @@ shell; full capacity refuses without a queue. This bounds external executions,
 not all short-lived detached launchers. Ordinary descendants retain their slot;
 commands that deliberately close inherited FDs or escape the owned process group
 are outside that guarantee. The existing 20-second execution bound remains.
+A command that leaves part of its work in the background is ended with it
+when it exits, unless that part keeps the command's output open: tmag then
+waits for it to close the output, within the 20 seconds.
 
 | Variable | Meaning |
 | --- | --- |

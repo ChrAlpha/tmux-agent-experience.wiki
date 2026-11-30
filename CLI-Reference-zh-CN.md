@@ -35,7 +35,7 @@ $ tmag watch                   # JSON lines: a snapshot, then every change
 
 每行对应一个运行 agent 的 pane，其后列出没有 pane 显示的 sessions，例如 Claude Code 后台 session。WINDOW 是 tmux 为该 pane 所在 window 起的名字。ID 后的标注：调用方自己的 session 标 `(you)`；其他 session 标出启动它的 agent session（`started by ID` 或 `started by you`），调用方是 agent 时还标出它与调用方的关系：`owes you`、`you owe it`。`tmag list --mine` 只列出调用方自己的 session、它启动的 session、欠它回答的 session 和它欠其回答的 session，以及显示它们的 pane；人，或 tmag 无法证明其 session 的 agent，会得到用法错误。
 
-Target 可以是 session id 或至少 4 个字符的唯一前缀；调用方所在 tmux session 中某个 window 的确切名称，没有 window 叫这个名字时则是某个 session 的确切名称；也可以是 tmux 所称的 pane：当前 tmux server 上 tmux 接受的任何 target-pane（`%N`、`list` 打印的 `work:1.0`、`{last}`），由 tmux 自己解析；或带 socket 名称（与 `tmux -L` 相同）或路径的 `SERVER:%N`，`list` 打印其他 server 的 pane 时即用此形式。名称从不按前缀或模式匹配，多个 window 共用的名称视为有歧义；session id 及其前缀优先匹配。对尚未显示 session 的 pane 执行 `wait`，会一直等到其中的 agent 显示出 session——刚在其中启动的 agent 从第一次 hook 起就会显示；在此之前，其他命令对该 pane 一律以 `unbound` 拒绝。
+Target 可以是 session id 或至少 4 个字符的唯一前缀；调用方所在 tmux session 中某个 window 的确切名称，没有 window 叫这个名字时则是某个 session 的确切名称；也可以是 tmux 所称的 pane：当前 tmux server 上 tmux 接受的任何 target-pane（`%N`、`list` 打印的 `work:1.0`、`{last}`），由 tmux 自己解析；或带 socket 名称（与 `tmux -L` 相同）或路径的 `SERVER:%N`，`list` 打印其他 server 的 pane 时即用此形式。名称从不按前缀或模式匹配，多个 window 共用的名称视为有歧义；session id 及其前缀优先匹配。对尚未显示 session 的 pane 执行 `wait`，会一直等到其中的 agent 显示出 session——刚在其中启动的 agent 从第一次 hook 起就会显示；pane 消失，或像 `remain-on-exit` 保留的那样变为 dead 时，等待即结束；在此之前，其他命令对该 pane 一律以 `unbound` 拒绝。
 
 `tmag wait [<target>...] [--asked] [--all] [--for STATES] [--timeout D] [--json]` 可同时等待多个 session：其中任意一个（或 `--all` 时全部）到达指定状态即返回。每个目标都必须已显示 session；尚未显示 session 的 pane 需单独等待。`--asked` 会加入所有欠调用方回答的 session（见 [Asks and answers](Agent-Collaboration-zh-CN#asks-and-answers)），它们结清欠调用方的每一个 ask 或进入 blocked 时即算到达；已结束的 session 也算到达。每个到达的 session 打印一行：`ID settled, STATE` 或 `ID ended`；`--json` 时输出 `{"reached":[…]}`；超时以 `4` 退出。
 
@@ -50,7 +50,7 @@ Target 可以是 session id 或至少 4 个字符的唯一前缀；调用方所�
 | `idle` | 等待下一个 prompt。Turn 失败后 kind 为 `error`；`inspect` 和 `--json` 会显示其 `reason`。 |
 | `unknown` | 尚无状态上报。Agent 尚未上报（启动、信任对话框、插件未安装），或 tmag 无法证明 pane 对应的 session 时，该 pane 显示 `unknown`。 |
 
-Kind 是开放集合：客户端应接受自己不认识的值。Claude 的 turn 若没有 hook 上报就结束（例如按 Esc 后），下一次 `tmag list`、snapshot 或控制检查会根据 Claude 自己的 status file 结束它：tmag 记录 `Idle`，并应用与 interrupt 相同的 idle 转换。仅读取文件中的 `sessionId`、`status`、`statusUpdatedAt` 和 `procStart`；文件缺失、不可读、属于其他 session 或格式错误时不做改变。
+Kind 是开放集合：客户端应接受自己不认识的值。Claude 的 turn 若没有 hook 上报就结束（例如按 Esc 后），下一次 `tmag list`、snapshot 或控制检查会根据 Claude 自己的 status file 结束它：tmag 记录 `Idle`，并应用与 interrupt 相同的 idle 转换。在 Claude 终端中回应的 permission 对话框也根据同一文件关闭（见[回应请求](#回应请求)）。仅读取文件中的 `sessionId`、`status`、`statusUpdatedAt` 和 `procStart`；文件缺失、不可读、属于其他 session 或格式错误时不做改变。
 
 Session 在 agent 上报 `SessionEnd` 时结束（Pi 和 oh-my-pi 中为退出或切换到另一个 session 时）；若承载它的进程未上报就退出，也视为结束。可选的 `last_hook_at` 是 session 最近一次 hook 联系的时间，出现在 JSON 和 `inspect` 中，独立于状态的 `since`：它保存在 record 中，在没有其他变化时最多每十秒更新一次；event 携带的是变更当时的值，仅有联系不会记录 event。联系时间不能证明状态是新的，也不授予控制权限或清理资格。
 
@@ -107,7 +107,7 @@ Session 的 `capabilities` 列出存在可用投递渠道的操作。没有渠�
 
 此操作不需要 pane，因此同样适用于 Codex daemon 和 Claude Code 后台 sessions。`--json` 会附带 session 和 `turn`。不带 `--last` 或 `--turns` 时，`read` 打印 pane 的近期文本。
 
-`tmag read ID --turns N` 打印 session 最近的 1 到 20 个 turn，按时间先后排列，不论 session 处于什么状态。每个 turn 先列出它的 prompts（启动它的那条，以及运行期间到达的那些，每条都以引用格式显示），再列出它的回复。Turn 结束后，回复就是 `--last` 读到的那条；运行期间是 transcript 目前已写下的内容，Codex 只在 turn 结束时写入。Transcript 表明并非本人发送的 prompt 会标出发送者，例如 `(peer)` 表示另一个 session 的消息，`(task)` 表示后台任务的通知。每段文本截断到 16 KiB；一个 turn 的 prompts 只保留第一条和最后九条。tmag 不保存这些内容。`--json` 给出 session 和 `turns`，每个 turn 包含 `id`、`prompts`（`text`，被标记时还有 `from`）和 `reply`。
+`tmag read ID --turns N` 打印 session 最近的 1 到 20 个 turn，按时间先后排列，不论 session 处于什么状态。每个 turn 先列出它的 prompts（启动它的那条，以及运行期间到达的那些，每条都以引用格式显示），再列出它的回复。Turn 结束后，回复就是 `--last` 读到的那条；运行期间是 transcript 目前已写下的内容，Codex 只在 turn 结束时写入。Transcript 表明并非本人发送的 prompt 会标出发送者，例如 `(peer)` 表示另一个 session 的消息，`(task)` 表示后台任务的通知。每段文本截断到 16 KiB；一个 turn 的 prompts 只保留第一条和最后九条。tmag 不保存这些内容。`--json` 给出 session 和 `turns`，每个 turn 包含 `id`、`prompts`（`text`，被标记时还有 `from`）、`reply`，以及 tmag 在 16 KiB 处截断其回复时的 `cut: true`：回复末尾的省略号并不说明这一点；`--last` 读取完整回复，并给出其 `turn`。
 
 ## 发送 prompt
 
@@ -187,9 +187,9 @@ Session 处于 blocked 时，每个未决请求都列在 `requests` 中，包含
 
 `tmag request` 从 agent 持有请求的地方转发请求内容、tool 及输入，仅用于展示，不存储。用 `tmag answer TARGET REQUEST allow|deny` 作决定；拒绝时，`--message` 会将说明传给 agent。问题通过 `--answers '{"question text":"chosen label"}'` 回答。
 
-Claude Code 插件的 `PermissionRequest` hook 为 `tmag answer-hook`：它先像普通 hook 一样上报请求，然后等待 `tmag answer`，与此同时 Claude 自己的对话框仍在屏幕上。终端和 tmag 谁先回应，就采用谁的决定；终端已回应时，hook 退出。
+Claude Code 插件的 `PermissionRequest` hook 为 `tmag answer-hook`：它先像普通 hook 一样上报请求，然后等待 `tmag answer`，与此同时 Claude 自己的对话框仍在屏幕上。终端和 tmag 谁先回应，就采用谁的决定。在对话框中作出的回应，Claude Code 不会告知任何 hook，但其 status file 随即会显示对话框已关闭（同时打开多个对话框时，则在最后一个得到回应后才显示）：hook 随后自行关闭请求（turn 继续时记录 `Working`，turn 结束时记录 `Idle`）并退出，`answer` 对该请求返回 `changed`。选择 No 或按 Esc 时，Claude Code 会先结束 hook，下一次 `tmag list`、snapshot 或控制检查会以同样方式关闭请求。Subagent 的请求仍只在其 hooks 上报时关闭。
 
-后台 sessions 同样会等待，因此无需终端也能回应。发生任何失败，或等待达到 590 秒时，hook 会静默退出，保留 agent 自己的对话框处理决定。`@tmag-answer` 为 `off` 时不等待；所有 agents 的 `answer` 都会返回 `unsupported`。
+后台 sessions 同样会等待，因此无需终端也能回应。发生任何失败、其 agent 退出，或等待达到 3590 秒（接近一小时）时，hook 会静默退出，保留 agent 自己的对话框处理决定。`@tmag-answer` 为 `off` 时不等待；所有 agents 的 `answer` 都会返回 `unsupported`。
 
 对于 Codex daemon 中的 thread，`answer` 在与发往 daemon 的 `send` 相同的身份验证条件下，通过 control socket 接入。Daemon 重放仍在等待的 approvals，每个 approval 标识对应的 tool call。tmag 回应与该 request 的调用相匹配的 approval（`Bash`、`write_stdin` 对应 command approval，`apply_patch` 对应 file change），待 daemon 确认解决后断开。
 
@@ -205,13 +205,15 @@ Pi 和 oh-my-pi 只能在 agent 内回应：Pi 的对话框属于打开它的 ex
 
 ## 启动
 
-`tmag start <agent|template> [--dir D] [--worktree BRANCH] [--name NAME] [--wait | --reply] [--timeout D] [--json] [text | -]` 在它所在 pane 的旁边、同一 session 中打开一个 tmux window，在其中运行 agent，agent 会替换掉该 window 的 shell。`agent` 为 `claude`、`codex`、`pi` 或 `omp`；模板是用户设置为 `@tmag-start-NAME` 的命令，第一个词必须运行其中之一，`tmag start NAME` 即运行它。目录为 `--dir`，默认为该 pane 的目录；`--worktree BRANCH` 使用仓库在 `@tmag-worktrees`（默认为主 worktree 下的 `.worktrees`）下对应该分支的 worktree：git 已列出且位于该分支的那个，或由 tmag 新建（新分支从该目录的 `HEAD` 创建）。tmag 从不删除 worktree，也拒绝已存在但不是该分支 worktree 的路径。`--name NAME` 为 window 命名，否则 tmux 以 agent 命名：最多 32 个字母、数字、`-` 和 `_`，以字母或数字开头，且不能只由 session id 所用的 `0-9`、`a-f` 和 `-` 组成。该 session 中已有 window 使用的名称会被拒绝，不打开 window；tmux 在打开 window 的同时做出判断，因此两个同时进行的 start 不会都拿到同一个名称。start 之前就被占用的名称不会新建 worktree；在新建 worktree 期间被其他 window 占用的名称同样会被拒绝，错误信息会给出保留下来的 worktree。
+`tmag start <agent|template> [--dir D] [--worktree BRANCH] [--name NAME] [--wait | --reply] [--timeout D] [--json] [text | -]`，或 `tmag start <agent|template> --resume [--dir D] [--name NAME] [--json]`，在它所在 pane 的旁边、同一 session 中打开一个 tmux window，在其中运行 agent，agent 会替换掉该 window 的 shell。`agent` 为 `claude`、`codex`、`pi` 或 `omp`；模板是用户设置为 `@tmag-start-NAME` 的命令，第一个词必须运行其中之一，`tmag start NAME` 即运行它。新 window 获得 tmag 运行时的 `PATH`，其 shell 会从 window 打开的目录查找其中的相对路径项：window 在那里找不到其程序的 start，或模板所写路径不是可运行程序的 start，会在打开任何 window 之前作为用法错误被拒绝（以 `2` 退出），错误后一行列出这台电脑已有的 agents。在 tmag 可能新建的 worktree 中，相对路径项视为含有该程序。目录为 `--dir`，默认为该 pane 的目录；`--worktree BRANCH` 使用仓库在 `@tmag-worktrees`（默认为主 worktree 下的 `.worktrees`）下对应该分支的 worktree：git 已列出且位于该分支的那个，或由 tmag 新建（新分支从该目录的 `HEAD` 创建）。tmag 从不删除 worktree，也拒绝已存在但不是该分支 worktree 的路径。`--name NAME` 为 window 命名，否则 tmux 以 agent 命名：最多 32 个字母、数字、`-` 和 `_`，以字母或数字开头，且不能只由 session id 所用的 `0-9`、`a-f` 和 `-` 组成。该 session 中已有 window 使用的名称会被拒绝，不打开 window；tmux 在打开 window 的同时做出判断，因此两个同时进行的 start 不会都拿到同一个名称。start 之前就被占用的名称不会新建 worktree；在新建 worktree 期间被其他 window 占用的名称同样会被拒绝，错误信息会给出保留下来的 worktree。
 
-它会等到 pane 显示出 agent 的 session，记录 `Start` 事件（谁启动、哪个 pane、哪个目录、哪个模板）；若此前没有 agent 对该 session 的 start 记下过自己，还会把发起这次 start、且 tmag 能证明其 session 的 agent session 记为它的 `started_by`，并记录 `StartedBy` 事件：以最先拿到该 session 锁的那次 start 为准；人、owner client 或无法证明身份的 agent 发起的 start 不记录，这个位置继续保留；之后像 `send` 一样交出 prompt，包括 `--wait` 或 `--reply`、第一行、义务和各道门。Codex 从第一个 prompt 起才显示 session：tmag 先给它一个固定的 prompt，待那个 turn 结束后再交出任务。prompt 及其发送者在打开 window 之前就会检查。在 `--timeout`（默认两分钟）内未显示 session 的 pane（例如停在 trust 对话框或登录上）会保持打开。`tmag start` 以 `4` 退出，JSON 错误文档的 `pane` 字段给出 tmux server 和 pane ID。客户端可以读取该 pane 的屏幕，再用 `keys` 回应对话框。agent 已启动、但 prompt 随后失败的 start，会在错误中（`--json` 时在 `started` 中）给出该 session；此时应对它运行 `tmag send`，不要再次 `tmag start`。
+它会等到 pane 显示出 agent 的 session，记录 `Start` 事件（谁启动、哪个 pane、哪个目录、哪个模板）；若此前没有 agent 对该 session 的 start 记下过自己，还会把发起这次 start、且 tmag 能证明其 session 的 agent session 记为它的 `started_by`，并记录 `StartedBy` 事件：以最先拿到该 session 锁的那次 start 为准；人、owner client 或无法证明身份的 agent 发起的 start 不记录，这个位置继续保留；之后像 `send` 一样交出 prompt，包括 `--wait` 或 `--reply`、第一行、义务和各道门。Codex 从第一个 prompt 起才显示 session：tmag 先给它一个固定的 prompt，待那个 turn 结束后再交出任务。prompt 及其发送者在打开 window 之前就会检查。在 `--timeout`（默认两分钟）内未显示 session 的 pane（例如停在 trust 对话框或登录上）会保持打开。`tmag start` 以 `4` 退出，JSON 错误文档的 `pane` 字段给出 tmux server 和 pane ID。客户端可以读取该 pane 的屏幕，再用 `keys` 回应对话框。立即退出的 agent 会带走它的 window，start 会说明其 window 在显示 session 之前已关闭。tmag 只根据 tmux server 自己列出的 panes 判断 window 已关闭：该 server 未列出其 panes 时（例如响应太慢），start 会继续等待，并以超时结束，同时给出其 pane。开启 tmux 的 `remain-on-exit` 时，pane 会以 dead 状态保留，start 一看到 pane 变为 dead 就如此说明，并附上 tmux 给出的退出状态；该 pane 保留 agent 打印的内容，供用户查看。agent 已启动、但 prompt 随后失败的 start，会在错误中（`--json` 时在 `started` 中）给出该 session；此时应对它运行 `tmag send`，不要再次 `tmag start`。
+
+带 `--resume` 时，tmag 改为打开 agent 自己的会话选择器，列出它在该目录运行过的 sessions（`claude --resume`、`codex resume`、`pi --resume`、`omp --resume`，接在模板的选项之后），window 一打开即返回，打印其 pane 和目录；`--json` 时输出 `{"pane", "dir", "seq", "resume": true}`，其中 `seq` 是 window 打开前日志的序号，不含 session。用户在那里（或用 `tmag read --lines --json` 与 `tmag keys`）选择一个 session，它会像在 pane 中启动的 agent 一样显示出来：Claude Code、Pi 和 oh-my-pi 选中即显示，Codex 从选中后的第一个 prompt 起显示。不记录 `Start` 事件。resume 不接受 prompt，也不接受 `--worktree`；只有用户能操作选择器，agent 的 resume 会以 `agent` 被拒绝。
 
 ## 替用户输入
 
-`tmag keys <target> --screen SCREEN [--text TEXT] [KEY...] [--json]` 替用户或 owner 客户端向 pane 输入，agent 不可使用（`agent`）：用于 tmag 没有对应操作的情况，例如 trust 对话框、登录或菜单。`--screen` 是 `tmag read TARGET --lines N --json` 给出的 `screen`：N 以及这些行连同颜色和光标位置的 digest，与它打印的文本出自同一次截取；同一文档中的 `ansi`（带颜色的这些行）和 `cursor`（`x,y`）显示 digest 所区分的内容，例如菜单当前选中哪一项。输入之前，tmag 在 pane 锁内再截取一次，仅在一致时输入，否则为 `changed`；文本以 bracketed paste 粘贴、不按 Enter，随后按下这些键（`Enter`、`Escape`、`Tab`、`BTab`、`Up`、`Down`、`Left`、`Right`、`Space`、`BSpace`、`C-c`、`y`、`n`、`0`-`9`；最多 32 个，文本最多 4 KiB），在一条 tmux 命令中完成。tmux 没有“比对后输入”：agent 在其间绘制的内容仍会先到。尚未显示 session 的 pane 也可接收按键。`Keys` 事件记录 pane 和输入量，从不记录内容。
+`tmag keys <target> --screen SCREEN [--text TEXT] [KEY...] [--json]` 替用户或 owner 客户端向 pane 输入，agent 不可使用（`agent`）：用于 tmag 没有对应操作的情况，例如 trust 对话框、登录或菜单。`--screen` 是 `tmag read TARGET --lines N --json` 给出的 `screen`：N 以及这些行连同颜色、光标位置和 pane 尺寸的 digest，与它打印的文本出自同一次截取；同一文档中的 `ansi`（带颜色的这些行）、`cursor`（`x,y`，pane 中的字符格，从左上角的 0,0 数起）以及 `width` 和 `height`（pane 的尺寸，以字符格计）显示 digest 所区分的内容，例如菜单当前选中哪一项，或 pane 被调整过大小。pane 折行显示的一行作为一行给出，可能长于 `width`：客户端按 `width` 折行即可画出 pane。agent 的 pane 标题说明其工作时，`title` 即 `inspect` 给出的该标题，与屏幕出自同一次截取，不属于 `screen`。输入之前，tmag 在 pane 锁内再截取一次，仅在一致时输入，否则为 `changed`；文本以 bracketed paste 粘贴、不按 Enter，随后按下这些键（`Enter`、`Escape`、`Tab`、`BTab`、`Up`、`Down`、`Left`、`Right`、`Space`、`BSpace`、`C-c`、`y`、`n`、`0`-`9`；最多 32 个，文本最多 4 KiB），在一条 tmux 命令中完成。tmux 没有“比对后输入”：agent 在其间绘制的内容仍会先到。尚未显示 session 的 pane 也可接收按键。`Keys` 事件记录 pane 和输入量，从不记录内容。
 
 ## 改动
 

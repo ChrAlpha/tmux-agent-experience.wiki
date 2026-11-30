@@ -125,7 +125,8 @@ for a session that ended, whatever the agent calls that, or one of:
 | `Send` | `tmag send` delivered a prompt `via` `pane` (then through `pane`), `service` or `inbox`, `bytes` long. An agent's ask reports the session, with what it now owes. |
 | `Halt` | `tmag interrupt` delivered an interrupt `via` `pane` (then through `pane`), `service` or `inbox`. For Claude Code it reports the session, now idle. |
 | `Answer` | `tmag answer` delivered a `decision` (`allow` or `deny`) on `request`, `via` `hook` or `service`. It reports the session: through the hook with the request closed, through the service before Codex reports what followed. |
-| `Idle` | A Claude turn that its native status file proved over while no hook did; reports the session idle. |
+| `Idle` | A Claude turn that its native status file proved over while no hook did, with any permission dialog it left open; reports the session idle. |
+| `Working` | A Claude permission dialog that its native status file proved closed while no hook did, answered in the agent while the turn goes on; reports the session with the request closed. |
 | `Exit` | The session's process exited without `SessionEnd`; the session is gone. |
 | `Owes` | What the session owes changed outside its hooks and a prompt to it: its reply settled an ask, its asker ended, or a prompt it was not given took its ask back. Reports the session. |
 | `Start` | `tmag start` started the session's agent in `pane`, in `cwd`, by `template` when one. |
@@ -136,9 +137,9 @@ for a session that ended, whatever the agent calls that, or one of:
 `Send` of tmag's own notice to an asker carries `notice`, the `seq` of the
 end it tells of, and no `by`.
 
-`Idle` reads only `sessionId`, `status`, `statusUpdatedAt` and `procStart` from
-the status file a Claude hook recorded; a missing, unreadable, foreign or
-malformed file changes nothing.
+`Idle` and `Working` read only `sessionId`, `status`, `statusUpdatedAt` and
+`procStart` from the status file a Claude hook recorded; a missing,
+unreadable, foreign or malformed file changes nothing.
 
 `Send`, `Halt`, `Answer` and `Owes` carry `from`, the pane the command ran in, and
 `by`, the agent whose tool ran it (`agent`, and `session` and `subagent` when

@@ -84,7 +84,8 @@ Events 包含 `seq`、`time`、`agent`、`session` 和 `event`。带有 `state` 
 | `Send` | `tmag send` 通过 `via` 指定的渠道投递 prompt：`pane` 时附带对应 pane，或通过 `service`、`inbox`；长度为 `bytes`。Agent 的 ask 会同时报告 session 及其新的欠账。 |
 | `Halt` | `tmag interrupt` 通过 `pane`、`service` 或 `inbox` 投递中断。Claude Code 的 event 同时报告已变为 idle 的 session。 |
 | `Answer` | `tmag answer` 通过 `hook` 或 `service` 对 `request` 投递 `decision`（`allow` 或 `deny`）。通过 hook 时，event 报告已关闭请求的 session；通过 service 时，报告的是 Codex 上报后续行为之前的 session。 |
-| `Idle` | Claude 的 turn 由其 native status file 证明已结束，而没有任何 hook 上报；event 报告 session 已 idle。 |
+| `Idle` | Claude 的 turn 由其 native status file 证明已结束，而没有任何 hook 上报，它留下的 permission 对话框一并关闭；event 报告 session 已 idle。 |
+| `Working` | Claude 的 permission 对话框由其 native status file 证明已关闭（在 agent 中回应，turn 继续），而没有任何 hook 上报；event 报告请求已关闭的 session。 |
 | `Exit` | Session 进程未上报 `SessionEnd` 就退出；session 已结束。 |
 | `Owes` | Session 的欠账在其 hooks 和发给它的 prompt 之外发生变化：它的 reply 结清了一次 ask、请求方已结束，或一次未被接收的 prompt 撤回了它的 ask。报告该 session。 |
 | `Start` | `tmag start` 在 `pane` 中、于 `cwd` 启动了该 session 的 agent，使用模板时带 `template`。 |
@@ -93,7 +94,7 @@ Events 包含 `seq`、`time`、`agent`、`session` 和 `event`。带有 `state` 
 
 `SessionEnd` 和 `Exit` 在 `owes` 中列出该 session 结束时欠下的回答。tmag 以自己名义发给请求方的通知，其 `Send` 携带 `notice`（所告知的结束事件的 `seq`），且没有 `by`。
 
-`Idle` 只读取 Claude hook 记录的 status file 中的 `sessionId`、`status`、`statusUpdatedAt` 和 `procStart`；文件缺失、不可读、属于其他 session 或格式错误时不做改变。
+`Idle` 和 `Working` 只读取 Claude hook 记录的 status file 中的 `sessionId`、`status`、`statusUpdatedAt` 和 `procStart`；文件缺失、不可读、属于其他 session 或格式错误时不做改变。
 
 `Send`、`Halt`、`Answer`、`Owes` 在来源存在时携带 `from`（命令运行的 pane）和 `by`（调用命令的 agent，包括 `agent`，以及已知时的 `session`、`subagent`），见 [Agent 协作](Agent-Collaboration-zh-CN)。
 
