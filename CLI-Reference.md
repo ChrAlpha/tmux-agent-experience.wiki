@@ -183,8 +183,10 @@ event.
 
 `tmag read ID --last` prints the reply that ended a session's last turn,
 read from the agent's transcript at the moment of the call: the text of
-Claude Code's last assistant message, Codex's `last_agent_message` of the
-turn's end, or the last assistant message of a Pi or oh-my-pi session file. tmag keeps nothing of it. It reads only an idle session (`busy`
+the message with which Claude Code's model ended the turn, Codex's
+`last_agent_message` of the turn's end, or the last assistant message of a
+Pi or oh-my-pi session file. A Claude Code turn that ended on an API error,
+a usage limit or an interrupt has none. tmag keeps nothing of it. It reads only an idle session (`busy`
 otherwise), and only the turn the session's hooks reported, waiting a few
 seconds for the agent to write that turn's end; a turn that ended without a
 reply, or a transcript that does not catch up, is the error `no_reply`. It
@@ -195,8 +197,9 @@ background sessions too. `--json` adds the session and the `turn`. Without
 `tmag read ID --turns N` prints a session's last turns, 1 to 20, oldest
 first, in any state: each turn's prompts, the one that started it and those
 that arrived while it ran, each quoted, then its reply. A turn's reply is the
-one `--last` reads once the turn ends; while it runs, what the transcript
-holds so far, and Codex writes it only at the end. A prompt the transcript
+one `--last` reads once the turn ends; while it runs, a Pi or oh-my-pi
+turn's is what the session file holds so far, and Claude Code and Codex
+write it only with the turn's final message. A prompt the transcript
 says someone other than the person sent is marked with its sender, such as
 `(peer)` for another session's message or `(task)` for a background task's
 notice. Each text is cut at 16 KiB, and of a turn's prompts the first and
