@@ -54,4 +54,4 @@ Codex 的 hooks 批准与插件版本绑定，因此每次更新后，都需在�
 
 `tmag uninstall` 会打印准确的移除步骤。Pi 和 oh-my-pi 的 packages 从插件目录安装，需先于插件移除。需要清理状态时，在 binary 仍已安装的情况下运行 `tmag uninstall --purge`。移除范围见[文件与运行占用](Architecture-and-Contracts-zh-CN#文件与运行占用)。
 
-<!-- Translation source: Installation-and-Updates.md @ 3e361e11c260ad93780d5fbaaaabfefa41879cf9 -->
+<!-- Translation source: Installation-and-Updates.md @ b5dde28dd95ba301f8090a52e33c26d9ead2c65a -->

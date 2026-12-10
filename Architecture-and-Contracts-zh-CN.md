@@ -158,4 +158,4 @@ Answer hook 在 `/tmp/tmag-<uid>` 下监听自己的 socket；与 tmux 对待自
 
 `tmag uninstall` 会打印准确的移除步骤。
 
-<!-- Translation source: Architecture-and-Contracts.md @ a3eeaff2b286f73cff11162ba104428445737eb2 -->
+<!-- Translation source: Architecture-and-Contracts.md @ b5dde28dd95ba301f8090a52e33c26d9ead2c65a -->

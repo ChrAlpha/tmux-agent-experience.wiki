@@ -31,4 +31,4 @@
 [参与贡献](https://github.com/ChrAlpha/tmux-agent-experience/blob/main/CONTRIBUTING.md) ·
 [安全](https://github.com/ChrAlpha/tmux-agent-experience/blob/main/SECURITY.md)
 
-<!-- Translation source: Home.md @ e17d47ec5787524763075da9bf5272c09d580d0b -->
+<!-- Translation source: Home.md @ b5dde28dd95ba301f8090a52e33c26d9ead2c65a -->

@@ -56,4 +56,4 @@ Agents 之间的关系是扁平的：任何 agent 都可以向其他 agent 发�
 
 Claude Code 会把每条 inbox 消息标记为来自另一个 session，并应用自己的 inbound 控制。tmag 在消息中声明发送方的 permission class：用户或 owner client 使用接收方自己的 class；agent 使用自己记录的 class（仅 `bypassPermissions` 为 `bypass`，其余为 `prompting`），无法证明时不声明。bypass 接收方会暂留未声明 bypass（`prompting` 或未知）的消息，除非其 `crossSessionInbound` 为 `accept`；tmag 仍报告消息已写入，并在确知接收方为 bypass 且未声明 bypass 时，在 stderr 输出 `the message waits for the person's approval in the receiver's pane`。消息还会携带 tmag 记录的接收方 session；若 Claude 在 `/clear` 或 `/resume` 后已不再服务该 session，帧会被丢弃；这种关闭与接受或暂留相同，因此 tmag 只报告帧已读取。
 
-<!-- Translation source: Agent-Collaboration.md @ a3eeaff2b286f73cff11162ba104428445737eb2 -->
+<!-- Translation source: Agent-Collaboration.md @ b5dde28dd95ba301f8090a52e33c26d9ead2c65a -->

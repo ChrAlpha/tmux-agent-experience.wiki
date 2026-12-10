@@ -30,4 +30,4 @@
 
 将 `@tmag-peers` 设为 `off` 后，再按 `prefix + M-a`，即可从 agents 的上下文中移除 tmag 的 skill；将 `@tmag-peer-depth` 设为 `off`，agents 转交工作就不受次数限制。所有配置项都应放在 TPM 的 `run` 行之前。
 
-<!-- Translation source: tmux-Integration.md @ b26a0c5c70e50b928402286e350a093d42210a49 -->
+<!-- Translation source: tmux-Integration.md @ b5dde28dd95ba301f8090a52e33c26d9ead2c65a -->
