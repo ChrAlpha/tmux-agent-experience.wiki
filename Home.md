@@ -4,9 +4,9 @@
 
 A tmux plugin that knows what your coding agents are doing.
 
-Keep Claude Code, Codex, Pi and oh-my-pi in your usual panes. See who is
-working, waiting or done—and let agents discover each other, send work and
-read replies. tmux stays tmux, agents stay agents; tmag is only the thread
+Keep Claude Code, Codex, Pi, oh-my-pi and Antigravity CLI in your usual
+panes. See who is working, waiting or done—and let agents discover each
+other, send work and read replies. tmux stays tmux, agents stay agents; tmag is only the thread
 between them.
 
 ## Start here

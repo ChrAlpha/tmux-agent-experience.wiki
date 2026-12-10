@@ -7,7 +7,8 @@ the way it tells which pane shows a session: from the process table. A
 command whose ancestors include an agent's process is that agent's; its
 session is one of those the agent's process runs, named by the variable the
 agent sets for its tools (`CLAUDE_CODE_SESSION_ID`, `CODEX_THREAD_ID`,
-`PI_SESSION_ID` in Pi and oh-my-pi), or the only one. The variable alone proves nothing, and when nothing tells which
+`PI_SESSION_ID` in Pi and oh-my-pi, `ANTIGRAVITY_CONVERSATION_ID` in
+Antigravity CLI), or the only one. The variable alone proves nothing, and when nothing tells which
 session it is, the agent is known and its session is not. `tmag list` marks
 the caller's own session, and `--json` reports the caller as `caller`.
 
@@ -33,9 +34,14 @@ with a peer in the same repository: it leaves the peer's changes alone, tells
 the person, and sends it one short message (`tmag send`) only if that
 settles the collision. What to do after a refusal or an error comes from
 tmag itself, on the line after it, starting with `next:`. In Claude Code the
-plugin puts `tmag` on the agent's `PATH`; in Codex, Pi and oh-my-pi the skill
-runs it from its own directory. Either way it is a launcher that runs the
-binary the agent's hooks run.
+plugin puts `tmag` on the agent's `PATH`; in Codex, Pi, oh-my-pi and
+Antigravity CLI the skill runs it from its own directory. Either way it is a
+launcher that runs the binary the agent's hooks run. Antigravity CLI's Auto
+mode runs commands in a sandbox that hides tmag, so the skill has it run tmag
+through `run_command` with `BypassSandbox`. A tmag that runs in another
+process table than its tmux server, a sandbox's say, can prove neither an
+agent nor the person: it refuses every command but `help`, `version` and the
+hooks, and its `next:` line says to run it outside the sandbox.
 
 An agent the person asks for a peer that does not run yet starts it with
 `tmag start`, in a tmux window beside its own, where the person can watch it

@@ -74,7 +74,7 @@ runs:
 | State | Meaning |
 | --- | --- |
 | `working` | A turn is running. Kind `background` means the main agent's turn ended while subagents or background tasks still run. Kind `compacting` means a compaction is in progress: a manual compaction of an idle session shows `working (compacting)` and returns it to idle when it finishes. |
-| `blocked` | The session waits for you. Kind `permission` (tool or network approval) or `question` (also any dialog a Pi extension opens during a turn, and oh-my-pi's `ask` tool). It stays blocked until every open prompt, from the agent or any of its subagents, is answered. A prompt closes once no call of the tool it asked about is still running in the agent that asked, once that agent's calls settle or the agent stops, or when the main agent's turn ends; a prompt of a subagent still running outlives that turn. A prompt known only from Claude's delayed permission notification, such as a sandboxed command's network request, names neither, and the next finished tool closes it. |
+| `blocked` | The session waits for you. Kind `permission` (tool or network approval) or `question` (also any dialog a Pi extension opens during a turn, and oh-my-pi's `ask` tool). It stays blocked until every open prompt, from the agent or any of its subagents, is answered. A prompt closes once no call of the tool it asked about is still running in the agent that asked, once that agent's calls settle or the agent stops, or when the main agent's turn ends; a prompt of a subagent still running outlives that turn. A prompt known only from Claude's delayed permission notification, such as a sandboxed command's network request, names neither, and the next finished tool closes it. Antigravity CLI tells no hook of its prompts, so its sessions never show `blocked`. |
 | `idle` | Waiting for the next prompt. Kind `error` after a failed turn; `inspect` and `--json` show its `reason`. |
 | `unknown` | Reported by nothing yet. A pane shows `unknown` while its agent has not reported (startup, trust dialogs, plugin not installed) or tmag has no proof of the session it shows. |
 
@@ -89,7 +89,7 @@ malformed file changes nothing.
 
 A session ends with its agent's `SessionEnd` (in Pi and oh-my-pi, when it
 quits or switches to another session), or when the process it runs in exits
-without one. Optional `last_hook_at` is the session's last hook contact
+without one, as Antigravity CLI's always does. Optional `last_hook_at` is the session's last hook contact
 in JSON and `inspect`, independently of the state's `since`: its record keeps
 it, updated at most every ten seconds when nothing else changes, and an event
 carries it as of the change, but contact alone logs no event. Contact time
@@ -98,16 +98,16 @@ cleanup.
 
 ## Sessions and panes
 
-A session and the panes that show it are separate. A Claude Code, Pi or
-oh-my-pi session runs in its terminal's own process, and so does Codex
-started with `--no-daemon`; by default Codex runs every thread in a shared daemon, and
+A session and the panes that show it are separate. A Claude Code, Pi,
+oh-my-pi or Antigravity CLI session runs in its terminal's own process, and
+so does Codex started with `--no-daemon`; by default Codex runs every thread in a shared daemon, and
 Claude Code runs background sessions under its supervisor. Their hooks then
 come from a process no terminal owns, with an environment that names no pane,
 so `tmag` never trusts `$TMUX_PANE`. A pane shows a session only on evidence:
 
 | Evidence | Proof |
 | --- | --- |
-| `process` | The session's hooks descend from the pane's own agent process. Claude Code, Pi, oh-my-pi, and Codex run with `--no-daemon`. |
+| `process` | The session's hooks descend from the pane's own agent process. Claude Code, Pi, oh-my-pi, Antigravity CLI, and Codex run with `--no-daemon`. |
 | `title-id` | Codex: the pane's terminal title shows the thread id. |
 
 The attachment holds while the same agent process (pid and start time) runs
@@ -164,6 +164,8 @@ runtime, who sends, and what the send asks for:
 | Codex, `--no-daemon` | pane while idle | pane | — |
 | Pi, oh-my-pi, terminal | pane while idle, inbox while working | Pi: inbox when proven, pane otherwise; oh-my-pi: pane, one Esc | — |
 | Pi, oh-my-pi, serving a program | — | — | — |
+| Antigravity CLI, terminal | pane while idle | pane | — |
+| Antigravity CLI, `-p` or `acp` (`runtime: service`) | — | — | — |
 
 For `send`, a person's prompt is typed into the pane only while the session
 is idle and takes the session's own channel while it works. An agent's
@@ -184,9 +186,11 @@ event.
 `tmag read ID --last` prints the reply that ended a session's last turn,
 read from the agent's transcript at the moment of the call: the text of
 the message with which Claude Code's model ended the turn, Codex's
-`last_agent_message` of the turn's end, or the last assistant message of a
-Pi or oh-my-pi session file. A Claude Code turn that ended on an API error,
-a usage limit or an interrupt has none. tmag keeps nothing of it. It reads only an idle session (`busy`
+`last_agent_message` of the turn's end, the last assistant message of a
+Pi or oh-my-pi session file, or the response that ended an Antigravity CLI
+turn without calling a tool. A Claude Code turn that ended on an API error,
+a usage limit or an interrupt has none, nor does an Antigravity CLI turn
+that was interrupted or failed. tmag keeps nothing of it. It reads only an idle session (`busy`
 otherwise), and only the turn the session's hooks reported, waiting a few
 seconds for the agent to write that turn's end; a turn that ended without a
 reply, or a transcript that does not catch up, is the error `no_reply`. It
@@ -198,9 +202,10 @@ background sessions too. `--json` adds the session and the `turn`. Without
 first, in any state: each turn's prompts, the one that started it and those
 that arrived while it ran, each quoted, then its reply. A turn's reply is the
 one `--last` reads once the turn ends; while it runs, a Pi or oh-my-pi
-turn's is what the session file holds so far, and Claude Code and Codex
-write it only with the turn's final message. A prompt the transcript
-says someone other than the person sent is marked with its sender, such as
+turn's is what the session file holds so far, and Claude Code, Codex and
+Antigravity CLI write it only with the turn's final message. A prompt the
+transcript says someone other than the person sent is marked with its
+sender, such as
 `(peer)` for another session's message or `(task)` for a background task's
 notice. Each text is cut at 16 KiB, and of a turn's prompts the first and
 the last nine are kept. tmag keeps nothing of it. `--json` gives the
@@ -230,9 +235,9 @@ busy pane. An agent's prompt always takes the session's own channel,
 whatever the state, with the pane only as a fallback while the session is
 idle and its inbox cannot be proven. That channel is Claude Code's inbox,
 tmag's extension in Pi and oh-my-pi, or the Codex daemon's control socket.
-A Codex session run with `--no-daemon` has no channel but its pane, so it
-takes a prompt only while idle; a person's `--wait` cannot reach a Claude
-Code background session, which has no pane.
+A Codex session run with `--no-daemon`, or an Antigravity CLI session, has
+no channel but its pane, so it takes a prompt only while idle; a person's
+`--wait` cannot reach a Claude Code background session, which has no pane.
 
 The session must have nothing of tmag's unconfirmed. A `--wait` prompt is
 held until the agent starts its turn; an asynchronous prompt until the main
@@ -354,7 +359,9 @@ the agent.
 Pi and oh-my-pi are answered only in the agent: a Pi dialog belongs to the
 extension that opened it, and oh-my-pi's approvals and `ask` tool to its own
 UI, which no channel reaches. tmag still reports them as requests, so `tmag
-inspect` and alerts show what the session waits on.
+inspect` and alerts show what the session waits on. Antigravity CLI tells no
+hook of its prompts: they are answered only in the agent, and tmag does not
+see them.
 
 `answer` checks under the session's lock that the request is still open.
 Through the hook it logs `Answer` once the hook has taken the decision, and
@@ -376,7 +383,7 @@ network request reaches no hook, and can be answered only in the agent.
 <agent|template> --resume [--dir D] [--name NAME] [--json]`, opens a tmux
 window beside the pane it runs in, in that pane's session, and runs the
 agent there, which replaces the window's shell. `agent` is `claude`,
-`codex`, `pi` or `omp`; a template is a
+`codex`, `pi`, `omp` or `agy`; a template is a
 command the person set as `@tmag-start-NAME`, whose first word runs one of
 them, and `tmag start NAME` runs it. The window gets the `PATH` tmag runs
 with, and its shell looks a relative entry of it up from the directory the
@@ -406,8 +413,9 @@ event: the first such start to take the session's lock records itself, a
 person's, an owner client's or an unproven agent's records nothing and
 leaves the place open. It gives it the prompt
 as `send` does, with `--wait` or `--reply`, its first line, obligation and
-gates. Codex shows its session only from its first prompt: tmag gives it a
-fixed one of its own, then the task once that turn is over. A prompt and its
+gates. Codex and Antigravity CLI show their session only from its first
+prompt: tmag gives them a fixed one of its own with their command, then the
+task once that turn is over. A prompt and its
 sender are checked before the window opens. A pane that shows no session
 within `--timeout` (two minutes by default), at a trust dialog or a login
 say, stays open. The command exits `4`; its JSON error document includes
@@ -434,7 +442,8 @@ window opened, and no session. The person picks a session there, or with
 pane does: Claude Code, Pi and oh-my-pi once picked, Codex from the first
 prompt after. No `Start` event is logged. A resume takes neither a prompt
 nor `--worktree`, and only the person works a picker: an agent's resume is
-refused with `agent`.
+refused with `agent`. Antigravity CLI has no picker, so its resume is
+refused as usage.
 
 ## Typing for the person
 
@@ -492,18 +501,19 @@ with the asker, the kind and the depth).
 ## Interrupting
 
 `tmag interrupt` stops a session's running turn, or declines the prompt it is
-blocked on, which ends the turn too. For Claude Code and oh-my-pi it presses
-Escape once through a pane, only while the main agent is working or blocked,
-when its pane's agent holds the terminal: an idle session is refused with
-`idle`. For Pi whose extension serves its inbox, tmag sends an interrupt
-request to that proven inbox instead; the extension checks the live session,
-refuses an idle one with `idle`, and calls `ctx.abort()` on the running turn,
-a dialog layer included. Without a proven inbox, Pi falls back to Escape in
-its pane. Escape twice on an empty composer opens a menu in these agents, so
-after an interrupt another is refused until the agent reports again, or for 90
-seconds. Codex then reports `Interrupt`, and Pi and oh-my-pi the end of the
-aborted turn, and the session is idle. A blocked Pi or oh-my-pi declines its
-dialog on Escape and decides itself whether the turn goes on, which it
-reports. Claude Code reports nothing, not even its idle notification, so tmag
+blocked on, which ends the turn too. For Claude Code, oh-my-pi and Antigravity
+CLI it presses Escape once through a pane, only while the main agent is
+working or blocked, when its pane's agent holds the terminal: an idle session
+is refused with `idle`. For Pi whose extension serves its inbox, tmag sends an
+interrupt request to that proven inbox instead; the extension checks the live
+session, refuses an idle one with `idle`, and calls `ctx.abort()` on the
+running turn, a dialog layer included. Without a proven inbox, Pi falls back
+to Escape in its pane. Escape twice on an empty composer opens a menu in
+Claude Code, Pi and oh-my-pi, so after an interrupt another is refused until
+the agent reports again, or for 90 seconds. Codex then reports `Interrupt`,
+and Pi and oh-my-pi the end of the aborted turn, and the session is idle. A
+blocked Pi or oh-my-pi declines its dialog on Escape and decides itself
+whether the turn goes on, which it reports. Claude Code reports nothing, not
+even its idle notification, and Antigravity CLI no hook at all, so tmag
 records what it delivered: the `Halt` event reports the session idle, its
 prompts declined.

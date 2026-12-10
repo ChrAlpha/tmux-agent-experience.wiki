@@ -76,10 +76,11 @@ Every JSON document carries `"schema": "tmag/v2"`.
 `runtime` is `terminal` for a session in its terminal's own agent process and
 `service` for one in a background service (the Codex daemon, Claude Code's
 supervisor, Pi or oh-my-pi running for a program: their rpc, json and print
-modes, which they report).
+modes, which they report, and Antigravity CLI's print mode and `acp` server).
 `transcript` is where the agent writes the session's transcript, in the
-agent's own format (`claude-jsonl`, `codex-rollout`, or `pi-jsonl` for Pi and
-oh-my-pi's session files); tmag only says
+agent's own format (`claude-jsonl`, `codex-rollout`, `pi-jsonl` for Pi and
+oh-my-pi's session files, or `agy-jsonl` for Antigravity CLI's
+`transcript_full.jsonl`); tmag only says
 where it is, and the file may not exist before the first turn. `subagents`
 lists the session's running subagents. A session that failed a turn has
 `reason`, why it ended, with kind `error`. Kinds are open: a client accepts one
@@ -273,7 +274,7 @@ turn, and `unsupported` when it serves no abort; the `Halt` event then reports
 | Piece | Where | Removed by |
 | --- | --- | --- |
 | tmux plugin and `tmag` | `$TMUX_PLUGIN_MANAGER_PATH/tmux-agent-experience/` | removing the `@plugin` line, then `prefix + alt + u` |
-| Agent plugins `tmag` and `tmag-peers` | each agent's plugin directory; for Pi and oh-my-pi, the tmux plugin's `plugins/pi` and `plugins/omp`, which they install by path | the agent's plugin manager, for Pi and oh-my-pi before the tmux plugin |
+| Agent plugins `tmag` and `tmag-peers` | each agent's plugin directory; for Pi and oh-my-pi, the tmux plugin's `plugins/pi` and `plugins/omp`, which they install by path; for Antigravity CLI, its copies of the tmux plugin's `plugins/agy` | the agent's plugin manager, for Pi and oh-my-pi before the tmux plugin |
 | Pane state | `@tmag_*` pane options, gone with the pane | `tmag uninstall --purge` |
 | `tmag serve` | a tmux window, while you keep it open, and `@tmag_api_addr` while it runs | closing the window |
 | Owner credentials | `$XDG_STATE_HOME/tmag/auth/`, or `TMAG_AUTH_DIR`: metadata and verification digests | `tmag auth revoke`, or `tmag uninstall --purge` |

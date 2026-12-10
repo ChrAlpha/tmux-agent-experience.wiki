@@ -25,5 +25,9 @@ doctor 还会指出会悄悄抵消 tmag 显示效果的 tmux 选项，并给出�
 - Pi 和 oh-my-pi 没有 hooks；tmag 的 extension 读取 Pi 1.5.0 和 oh-my-pi 18.18.6 的 events，其他版本可能改变它们。它们的 packages 来自 tmux 插件的目录：若 `tmag` 以其他方式安装，`tmag setup` 无法接入它们；先于它们移除 tmux 插件，agents 会警告 package 缺失。
 - Pi session 中，extension 在 turn 期间打开的任何对话框（包括 permission gate）都会显示为 `blocked (question)`：Pi 不会告知是哪一种。
 - Pi 在所有模式下都把进程命名为 `pi`。由其他程序（例如编辑器）在 pane 中运行时，它会上报自己的模式并作为 service 运行，但该 pane 仍会列为一个未显示任何 session 的 `pi` pane。
+- tmag 按 Antigravity CLI 1.5.25 发送的格式读取其 hooks，其他版本可能改变它们。它的插件是 tmux 插件中 `plugins/agy` 的副本：若 `tmag` 以其他方式安装，`tmag setup` 无法接入它；插件更新后，`prefix + M-a` 会重新复制。
+- Antigravity CLI 在 conversation 的第一个 prompt 时才开始运行 hooks：在此之前 pane 显示 `unknown`，与 Codex pane 相同。
+- Antigravity CLI 既不上报 permission prompt，也不上报用户在其 pane 中中断的 turn 或拒绝的 request：等待 prompt 的 session 显示 `working`，在 pane 中被停止的 session 直到下一个 turn 前都显示 `working`。通过 `tmag interrupt` 中断的 session 会立即变为 idle。它的 `notifications` 设置会在需要批准时响终端铃声，tmux 会在窗口上标记。
+- Antigravity CLI 用 `/new` 离开的 conversation，或因 resume 另一个而离开的 conversation，会一直列出为 idle 且不在任何 pane 中，直到 agy 退出。
 
 <!-- Translation source: Troubleshooting.md @ 33dc04fa2ef1dc4aa94dd905fa431737c8a17534 -->

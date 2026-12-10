@@ -4,7 +4,7 @@
 
 Agents 从各自的 tools 中运行相同的 CLI 命令。tmag 通过 process table 识别调用者，与识别 pane 对应 session 的方式一致：如果命令的祖先进程包含某个 agent 进程，调用者就是该 agent。
 
-具体 session 则从该进程承载的 sessions 中确定：使用 agent 为 tools 设置的变量（`CLAUDE_CODE_SESSION_ID`、`CODEX_THREAD_ID`，Pi 和 oh-my-pi 中为 `PI_SESSION_ID`）区分，或在只有一个 session 时直接确定。环境变量本身不能作为证明。无法确定 session 时，tmag 只能确认 agent 身份。`tmag list` 会标记调用者自己的 session；`--json` 通过 `caller` 返回调用者信息。
+具体 session 则从该进程承载的 sessions 中确定：使用 agent 为 tools 设置的变量（`CLAUDE_CODE_SESSION_ID`、`CODEX_THREAD_ID`，Pi 和 oh-my-pi 中为 `PI_SESSION_ID`，Antigravity CLI 中为 `ANTIGRAVITY_CONVERSATION_ID`）区分，或在只有一个 session 时直接确定。环境变量本身不能作为证明。无法确定 session 时，tmag 只能确认 agent 身份。`tmag list` 会标记调用者自己的 session；`--json` 通过 `caller` 返回调用者信息。
 
 每个 `Send`、`Halt`、`Answer`、`Owes` 都记录来源：`from` 表示调用命令的 pane，`by` 表示调用命令的 agent。Agent 对自己的 session 执行控制命令会被拒绝，代码为 `self`，因为要发送 prompt、中断或回应的 turn 正是当前运行命令的 turn。
 
@@ -12,7 +12,7 @@ Agents 从各自的 tools 中运行相同的 CLI 命令。tmag 通过 process ta
 
 Agent 需要先知道这些命令，才会使用它们。缺少相关说明时，收到“联系另一个 agent”的要求，它们可能用 `tmux send-keys` 输入，并从屏幕判断状态。`tmag-peers` 插件负责提供这部分说明。
 
-它的 `peers` skill 说明何时查看和操作另一个 agent、可用命令，并要求只通过 tmag 与 agents 对话：tmux 负责开窗口，tmag 负责与 agent 对话。Agent 在用户要求它让另一个 agent 参与时查看 peers，或在出现 peer 与自己共享工作的信号时查看：出现了不是它做的改动，或它即将切换分支、改写历史、停止进程。它从不例行检查 peers。它在用户要求时、在 peer 于用户授权的工作范围内发来请求时操作 peer，或主动解决与同一仓库中 peer 的冲突：保留 peer 的改动，告知用户，仅当一条简短消息就能解决冲突时才向它发送消息（`tmag send`）。拒绝或出错后该怎么做由 tmag 自己给出，在错误之后以 `next:` 开头的那一行。Claude Code 插件会将 `tmag` 加入 agent 的 `PATH`；Codex、Pi 和 oh-my-pi 的 skill 则从自身目录运行 launcher。无论哪种方式，最终调用的都是 hooks 使用的同一个 binary。
+它的 `peers` skill 说明何时查看和操作另一个 agent、可用命令，并要求只通过 tmag 与 agents 对话：tmux 负责开窗口，tmag 负责与 agent 对话。Agent 在用户要求它让另一个 agent 参与时查看 peers，或在出现 peer 与自己共享工作的信号时查看：出现了不是它做的改动，或它即将切换分支、改写历史、停止进程。它从不例行检查 peers。它在用户要求时、在 peer 于用户授权的工作范围内发来请求时操作 peer，或主动解决与同一仓库中 peer 的冲突：保留 peer 的改动，告知用户，仅当一条简短消息就能解决冲突时才向它发送消息（`tmag send`）。拒绝或出错后该怎么做由 tmag 自己给出，在错误之后以 `next:` 开头的那一行。Claude Code 插件会将 `tmag` 加入 agent 的 `PATH`；Codex、Pi、oh-my-pi 和 Antigravity CLI 的 skill 则从自身目录运行 launcher。无论哪种方式，最终调用的都是 hooks 使用的同一个 binary。Antigravity CLI 的 Auto 模式在 sandbox 中运行命令，sandbox 看不到 tmag，因此 skill 让它通过带 `BypassSandbox` 的 `run_command` 运行 tmag。运行在与其 tmux server 不同的进程表中（例如 sandbox 的进程表）的 tmag 既无法证明 agent，也无法证明用户：除 `help`、`version` 和 hooks 外，它拒绝所有命令，并在 `next:` 行中提示到 sandbox 之外运行。
 
 用户要求的 peer 尚未运行时，agent 会用 `tmag start` 在自己旁边的 tmux window 中启动它——用户可以随时查看和接管——之后像对待其他 peer 一样与它协作：
 

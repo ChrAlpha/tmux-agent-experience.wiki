@@ -59,9 +59,9 @@
 }
 ```
 
-`runtime` 为 `terminal` 时，session 运行在终端自己的 agent 进程中；为 `service` 时，session 运行在后台 service 中（Codex daemon、Claude Code supervisor，或为程序而运行的 Pi 或 oh-my-pi：即它们自行上报的 rpc、json 和 print 模式）。
+`runtime` 为 `terminal` 时，session 运行在终端自己的 agent 进程中；为 `service` 时，session 运行在后台 service 中（Codex daemon、Claude Code supervisor，为程序而运行的 Pi 或 oh-my-pi：即它们自行上报的 rpc、json 和 print 模式，以及 Antigravity CLI 的 print 模式和 `acp` server）。
 
-`transcript` 是 agent 写入 session transcript 的位置，使用 agent 自己的格式（`claude-jsonl`、`codex-rollout`，或 Pi 和 oh-my-pi session 文件使用的 `pi-jsonl`）。tmag 仅报告路径，文件在第一个 turn 前可能尚不存在。`subagents` 列出 session 正在运行的 subagents。Turn 失败时，session 的 `reason` 说明结束原因，kind 为 `error`。Kind 是开放集合：客户端应接受自己不认识的值。Claude Code、Codex 或 Pi 压缩 working turn 的上下文时，tmag 会加上 kind `compacting`；对 idle session 手动 compaction 会显示 `working (compacting)`，完成后回到 idle。
+`transcript` 是 agent 写入 session transcript 的位置，使用 agent 自己的格式（`claude-jsonl`、`codex-rollout`、Pi 和 oh-my-pi session 文件使用的 `pi-jsonl`，或 Antigravity CLI `transcript_full.jsonl` 使用的 `agy-jsonl`）。tmag 仅报告路径，文件在第一个 turn 前可能尚不存在。`subagents` 列出 session 正在运行的 subagents。Turn 失败时，session 的 `reason` 说明结束原因，kind 为 `error`。Kind 是开放集合：客户端应接受自己不认识的值。Claude Code、Codex 或 Pi 压缩 working turn 的上下文时，tmag 会加上 kind `compacting`；对 idle session 手动 compaction 会显示 `working (compacting)`，完成后回到 idle。
 
 `capabilities` 列出 tmag 可投递给该 session 的操作，见[控制](CLI-Reference-zh-CN#控制)；每次使用仍会重新检查 gate，使用 inbox 时还必须是 session 记录的 socket。`requests` 是 session 正在等待回应的请求，见[回应请求](CLI-Reference-zh-CN#回应请求)。`owes` 是该 session 欠那些以 `send --reply`（`kind` 为 `reply`）或 `send --wait`（`final`）向它发起 ask 的 agents 的回答，按时间先后排列：每项在 `to` 中给出请求方（`agent` 和 `session`），以及 `depth`、final ask 启动的 `turn`（session 上报后才有）和 `since`，见 [Asks and answers](Agent-Collaboration-zh-CN#asks-and-answers)。`started_by` 是第一个以 `tmag start` 启动该 session 并记下自己的、经证明的 agent session（`agent` 和 `session`），此后一直保留，模板恢复的 session 也一样；人、owner client，以及 tmag 无法证明其 session 的 agent 发起的 start 不记录它，这个位置留给之后某个 agent 的 start。Pane 的 `window` 是 tmux 当前为其 window 起的名字。Pane 没有 `session` 字段，表示其中运行的 agent 与 session 之间缺少可证明的关联。
 
@@ -139,7 +139,7 @@ Pi 的同一个 extension socket 还会接收中断请求：`{"interrupt":true,"
 | 项目 | 位置 | 移除方式 |
 | --- | --- | --- |
 | tmux 插件及 `tmag` | `$TMUX_PLUGIN_MANAGER_PATH/tmux-agent-experience/`。 | 删除 `@plugin` 行，再按 `prefix + alt + u`。 |
-| Agent 插件 `tmag`、`tmag-peers` | 各 agent 的插件目录；Pi 和 oh-my-pi 则按路径安装 tmux 插件中的 `plugins/pi` 和 `plugins/omp`。 | 通过对应 agent 的 plugin manager；Pi 和 oh-my-pi 需先于 tmux 插件移除。 |
+| Agent 插件 `tmag`、`tmag-peers` | 各 agent 的插件目录；Pi 和 oh-my-pi 则按路径安装 tmux 插件中的 `plugins/pi` 和 `plugins/omp`；Antigravity CLI 则使用它复制的 tmux 插件中 `plugins/agy`。 | 通过对应 agent 的 plugin manager；Pi 和 oh-my-pi 需先于 tmux 插件移除。 |
 | Pane 状态 | `@tmag_*` pane options，随 pane 消失。 | `tmag uninstall --purge`。 |
 | `tmag serve` | 你保持打开的 tmux window，运行时还有 `@tmag_api_addr`。 | 关闭 window。 |
 | Owner credentials | `$XDG_STATE_HOME/tmag/auth/` 或 `TMAG_AUTH_DIR`，仅元数据及验证 digest。 | `tmag auth revoke` 或 `tmag uninstall --purge`。 |

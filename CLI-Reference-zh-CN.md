@@ -46,23 +46,23 @@ Target 可以是 session id 或至少 4 个字符的唯一前缀；调用方所�
 | 状态 | 含义 |
 | --- | --- |
 | `working` | 一个 turn 正在运行。Kind 为 `background` 表示 main agent 的 turn 已结束，但 subagents 或后台任务仍在运行。Kind 为 `compacting` 表示正在压缩上下文：对 idle session 手动 compaction 会显示 `working (compacting)`，完成后回到 idle。 |
-| `blocked` | Session 等待你回应。Kind 为 `permission`（tool 或网络批准）或 `question`（也包括 Pi extension 在 turn 期间打开的任何对话框，以及 oh-my-pi 的 `ask` tool）。Agent 及其 subagents 的所有未决请求都回应后，才会离开 blocked。请求会在以下情况关闭：发起请求的 agent 已没有该 tool 的调用在运行；该 agent 的调用全部结束或 agent 停止；main agent 的 turn 结束。仍在运行的 subagent 发起的请求可超出 main turn 的生命周期。仅通过 Claude 延迟 permission 通知获知的请求（例如 sandboxed command 的网络请求）既不标识具体调用，也不标识发起的 subagent，由下一次 tool 完成来关闭。 |
+| `blocked` | Session 等待你回应。Kind 为 `permission`（tool 或网络批准）或 `question`（也包括 Pi extension 在 turn 期间打开的任何对话框，以及 oh-my-pi 的 `ask` tool）。Agent 及其 subagents 的所有未决请求都回应后，才会离开 blocked。请求会在以下情况关闭：发起请求的 agent 已没有该 tool 的调用在运行；该 agent 的调用全部结束或 agent 停止；main agent 的 turn 结束。仍在运行的 subagent 发起的请求可超出 main turn 的生命周期。仅通过 Claude 延迟 permission 通知获知的请求（例如 sandboxed command 的网络请求）既不标识具体调用，也不标识发起的 subagent，由下一次 tool 完成来关闭。Antigravity CLI 不会把它的请求告知任何 hook，因此它的 sessions 从不显示 `blocked`。 |
 | `idle` | 等待下一个 prompt。Turn 失败后 kind 为 `error`；`inspect` 和 `--json` 会显示其 `reason`。 |
 | `unknown` | 尚无状态上报。Agent 尚未上报（启动、信任对话框、插件未安装），或 tmag 无法证明 pane 对应的 session 时，该 pane 显示 `unknown`。 |
 
 Kind 是开放集合：客户端应接受自己不认识的值。Claude 的 turn 若没有 hook 上报就结束（例如按 Esc 后），下一次 `tmag list`、snapshot 或控制检查会根据 Claude 自己的 status file 结束它：tmag 记录 `Idle`，并应用与 interrupt 相同的 idle 转换。在 Claude 终端中回应的 permission 对话框也根据同一文件关闭（见[回应请求](#回应请求)）。仅读取文件中的 `sessionId`、`status`、`statusUpdatedAt` 和 `procStart`；文件缺失、不可读、属于其他 session 或格式错误时不做改变。
 
-Session 在 agent 上报 `SessionEnd` 时结束（Pi 和 oh-my-pi 中为退出或切换到另一个 session 时）；若承载它的进程未上报就退出，也视为结束。可选的 `last_hook_at` 是 session 最近一次 hook 联系的时间，出现在 JSON 和 `inspect` 中，独立于状态的 `since`：它保存在 record 中，在没有其他变化时最多每十秒更新一次；event 携带的是变更当时的值，仅有联系不会记录 event。联系时间不能证明状态是新的，也不授予控制权限或清理资格。
+Session 在 agent 上报 `SessionEnd` 时结束（Pi 和 oh-my-pi 中为退出或切换到另一个 session 时）；若承载它的进程未上报就退出，也视为结束，Antigravity CLI 的 session 总是这样结束。可选的 `last_hook_at` 是 session 最近一次 hook 联系的时间，出现在 JSON 和 `inspect` 中，独立于状态的 `since`：它保存在 record 中，在没有其他变化时最多每十秒更新一次；event 携带的是变更当时的值，仅有联系不会记录 event。联系时间不能证明状态是新的，也不授予控制权限或清理资格。
 
 ## Session 与 pane
 
-Session 与显示它的 panes 是分开的。Claude Code、Pi、oh-my-pi session 和通过 `--no-daemon` 启动的 Codex 运行在终端自己的 agent 进程中；默认 Codex 在共享 daemon 中运行所有 threads，Claude Code 则通过 supervisor 运行后台 sessions。
+Session 与显示它的 panes 是分开的。Claude Code、Pi、oh-my-pi、Antigravity CLI session 和通过 `--no-daemon` 启动的 Codex 运行在终端自己的 agent 进程中；默认 Codex 在共享 daemon 中运行所有 threads，Claude Code 则通过 supervisor 运行后台 sessions。
 
 后两者的 hooks 来自不属于任何终端的进程，其环境也无法指明当前 pane，因此 `tmag` 从不信任 `$TMUX_PANE`。Pane 只有在具备以下证据时才关联 session：
 
 | Evidence | 证明方式 |
 | --- | --- |
-| `process` | Session hooks 是 pane 内 agent 进程的后代。适用于 Claude Code、Pi、oh-my-pi 和 `--no-daemon` 模式的 Codex。 |
+| `process` | Session hooks 是 pane 内 agent 进程的后代。适用于 Claude Code、Pi、oh-my-pi、Antigravity CLI 和 `--no-daemon` 模式的 Codex。 |
 | `title-id` | Codex pane 的 terminal title 显示了 thread id。 |
 
 关联仅在同一个 agent 进程（pid 和启动时间均相同）继续运行于 pane 时有效；对于 Codex，还要求 title 继续显示该 session。Codex pane 显示该 session 的 subagent 时，关联仍保留，view 为 `subagent`。
@@ -94,6 +94,8 @@ tmag 为所有 agents 提供相同的控制命令：`send` 发送 prompt、`inte
 | Codex, `--no-daemon` | 仅 idle 时 pane | pane | — |
 | Pi, oh-my-pi, terminal | idle 时 pane，working 时 inbox | Pi：能证明 inbox 时用 inbox，否则 pane；oh-my-pi：pane，一次 Escape | — |
 | Pi, oh-my-pi，为程序而运行 | — | — | — |
+| Antigravity CLI, terminal | 仅 idle 时 pane | pane | — |
+| Antigravity CLI, `-p` 或 `acp`（`runtime: service`） | — | — | — |
 
 对于 `send`，用户的 prompt 只在 session idle 时通过 pane 输入，session 工作时则走 session 自己的渠道。Agent 的 prompt 无论状态都走 session 自己的渠道；仅当 session idle 且无法证明其 inbox 时，才回退到 pane。该渠道是 Claude Code 的 inbox、Pi 和 oh-my-pi 中 tmag 的 extension，或 Codex daemon 的 control socket。
 
@@ -101,13 +103,13 @@ Session 的 `capabilities` 列出存在可用投递渠道的操作。没有渠�
 
 ## 读取回复和 turns
 
-`tmag read ID --last` 从 agent 的 transcript 中即时读取并打印该 session 最近一个 turn 结束时的回复：Claude Code 中模型用来结束该 turn 的那条 message 的文本、Codex turn 结束时的 `last_agent_message`，或 Pi、oh-my-pi session 文件中的最后一条 assistant message。因 API 错误、用量上限或被打断而结束的 Claude Code turn 没有回复。tmag 不保存这些内容。
+`tmag read ID --last` 从 agent 的 transcript 中即时读取并打印该 session 最近一个 turn 结束时的回复：Claude Code 中模型用来结束该 turn 的那条 message 的文本、Codex turn 结束时的 `last_agent_message`，Pi、oh-my-pi session 文件中的最后一条 assistant message，或未调用 tool 而结束 Antigravity CLI turn 的那条回应。因 API 错误、用量上限或被打断而结束的 Claude Code turn 没有回复，被打断或失败的 Antigravity CLI turn 也没有。tmag 不保存这些内容。
 
 它只读取 idle session，否则返回 `busy`；只读取 hooks 上报的那个 turn，并会等待几秒，让 agent 写入 turn 结束记录。Turn 结束但没有回复，或 transcript 未及时更新时，返回 `no_reply`。
 
 此操作不需要 pane，因此同样适用于 Codex daemon 和 Claude Code 后台 sessions。`--json` 会附带 session 和 `turn`。不带 `--last` 或 `--turns` 时，`read` 打印 pane 的近期文本。
 
-`tmag read ID --turns N` 打印 session 最近的 1 到 20 个 turn，按时间先后排列，不论 session 处于什么状态。每个 turn 先列出它的 prompts（启动它的那条，以及运行期间到达的那些，每条都以引用格式显示），再列出它的回复。Turn 结束后，回复就是 `--last` 读到的那条；运行期间，Pi、oh-my-pi turn 的回复是 session 文件目前已写下的内容，Claude Code 和 Codex 则在写入 turn 的最终 message 时才写入回复。Transcript 表明并非本人发送的 prompt 会标出发送者，例如 `(peer)` 表示另一个 session 的消息，`(task)` 表示后台任务的通知。每段文本截断到 16 KiB；一个 turn 的 prompts 只保留第一条和最后九条。tmag 不保存这些内容。`--json` 给出 session 和 `turns`，每个 turn 包含 `id`、`prompts`（`text`，被标记时还有 `from`）、`reply`，以及 tmag 在 16 KiB 处截断其回复时的 `cut: true`：回复末尾的省略号并不说明这一点；`--last` 读取完整回复，并给出其 `turn`。
+`tmag read ID --turns N` 打印 session 最近的 1 到 20 个 turn，按时间先后排列，不论 session 处于什么状态。每个 turn 先列出它的 prompts（启动它的那条，以及运行期间到达的那些，每条都以引用格式显示），再列出它的回复。Turn 结束后，回复就是 `--last` 读到的那条；运行期间，Pi、oh-my-pi turn 的回复是 session 文件目前已写下的内容，Claude Code、Codex 和 Antigravity CLI 则在写入 turn 的最终 message 时才写入回复。Transcript 表明并非本人发送的 prompt 会标出发送者，例如 `(peer)` 表示另一个 session 的消息，`(task)` 表示后台任务的通知。每段文本截断到 16 KiB；一个 turn 的 prompts 只保留第一条和最后九条。tmag 不保存这些内容。`--json` 给出 session 和 `turns`，每个 turn 包含 `id`、`prompts`（`text`，被标记时还有 `from`）、`reply`，以及 tmag 在 16 KiB 处截断其回复时的 `cut: true`：回复末尾的省略号并不说明这一点；`--last` 读取完整回复，并给出其 `turn`。
 
 ## 发送 prompt
 
@@ -126,7 +128,8 @@ subagent 的 pane 都会被拒绝。session 工作时，用户的 prompt 改走 
 的渠道，因此不会向忙碌的 pane 输入。Agent 的 prompt 无论状态都走 session 自己
 的渠道；仅当 session idle 且无法证明其 inbox 时，才回退到 pane。该渠道是
 Claude Code 的 inbox、Pi 和 oh-my-pi 中 tmag 的 extension，或 Codex daemon 的
-control socket。以 `--no-daemon` 运行的 Codex session 除 pane 外没有渠道，因此
+control socket。以 `--no-daemon` 运行的 Codex session 以及 Antigravity CLI
+session 除 pane 外没有渠道，因此
 只在 idle 时接收 prompt；用户的 `--wait` 无法到达没有 pane 的 Claude Code
 background session。
 
@@ -197,7 +200,7 @@ Codex 的 `PermissionRequest` hook 不标识具体 call，因此 tmag 将请求�
 
 Codex 在 hooks 结束后才显示对话框，因此没有 hook 在那里等待。Codex 的决定不携带 message；以 `--no-daemon` 运行的 Codex session 只能在 agent 内回应。
 
-Pi 和 oh-my-pi 只能在 agent 内回应：Pi 的对话框属于打开它的 extension，oh-my-pi 的 approvals 和 `ask` tool 属于它自己的 UI，没有任何渠道能够触及。tmag 仍将它们报告为 requests，因此 `tmag inspect` 和提醒会显示 session 正在等待什么。
+Pi 和 oh-my-pi 只能在 agent 内回应：Pi 的对话框属于打开它的 extension，oh-my-pi 的 approvals 和 `ask` tool 属于它自己的 UI，没有任何渠道能够触及。tmag 仍将它们报告为 requests，因此 `tmag inspect` 和提醒会显示 session 正在等待什么。Antigravity CLI 不会把它的请求告知任何 hook：这些请求只能在 agent 内回应，tmag 看不到它们。
 
 `answer` 在 session lock 下检查 request 是否仍打开。通过 hook 回应时，hook 接受决定后才记录 `Answer`，同时关闭 request；event 报告更新后的 session，若它是最后一个请求，session 会继续工作。通过 daemon 时，先记录 `Answer` 再发送决定，此时 session 仍为 blocked；等 Codex 上报后续行为（tool call 或 agent 继续执行）后才关闭 request。Codex 0.166 接受 `decline`，尽管其 approvals 未列出该选项。
 
@@ -205,11 +208,11 @@ Pi 和 oh-my-pi 只能在 agent 内回应：Pi 的对话框属于打开它的 ex
 
 ## 启动
 
-`tmag start <agent|template> [--dir D] [--worktree BRANCH] [--name NAME] [--wait | --reply] [--timeout D] [--json] [text | -]`，或 `tmag start <agent|template> --resume [--dir D] [--name NAME] [--json]`，在它所在 pane 的旁边、同一 session 中打开一个 tmux window，在其中运行 agent，agent 会替换掉该 window 的 shell。`agent` 为 `claude`、`codex`、`pi` 或 `omp`；模板是用户设置为 `@tmag-start-NAME` 的命令，第一个词必须运行其中之一，`tmag start NAME` 即运行它。新 window 获得 tmag 运行时的 `PATH`，其 shell 会从 window 打开的目录查找其中的相对路径项：window 在那里找不到其程序的 start，或模板所写路径不是可运行程序的 start，会在打开任何 window 之前作为用法错误被拒绝（以 `2` 退出），错误后一行列出这台电脑已有的 agents。在 tmag 可能新建的 worktree 中，相对路径项视为含有该程序。目录为 `--dir`，默认为该 pane 的目录；`--worktree BRANCH` 使用仓库在 `@tmag-worktrees`（默认为主 worktree 下的 `.worktrees`）下对应该分支的 worktree：git 已列出且位于该分支的那个，或由 tmag 新建（新分支从该目录的 `HEAD` 创建）。tmag 从不删除 worktree，也拒绝已存在但不是该分支 worktree 的路径。`--name NAME` 为 window 命名，否则 tmux 以 agent 命名：最多 32 个字母、数字、`-` 和 `_`，以字母或数字开头，且不能只由 session id 所用的 `0-9`、`a-f` 和 `-` 组成。该 session 中已有 window 使用的名称会被拒绝，不打开 window；tmux 在打开 window 的同时做出判断，因此两个同时进行的 start 不会都拿到同一个名称。start 之前就被占用的名称不会新建 worktree；在新建 worktree 期间被其他 window 占用的名称同样会被拒绝，错误信息会给出保留下来的 worktree。
+`tmag start <agent|template> [--dir D] [--worktree BRANCH] [--name NAME] [--wait | --reply] [--timeout D] [--json] [text | -]`，或 `tmag start <agent|template> --resume [--dir D] [--name NAME] [--json]`，在它所在 pane 的旁边、同一 session 中打开一个 tmux window，在其中运行 agent，agent 会替换掉该 window 的 shell。`agent` 为 `claude`、`codex`、`pi`、`omp` 或 `agy`；模板是用户设置为 `@tmag-start-NAME` 的命令，第一个词必须运行其中之一，`tmag start NAME` 即运行它。新 window 获得 tmag 运行时的 `PATH`，其 shell 会从 window 打开的目录查找其中的相对路径项：window 在那里找不到其程序的 start，或模板所写路径不是可运行程序的 start，会在打开任何 window 之前作为用法错误被拒绝（以 `2` 退出），错误后一行列出这台电脑已有的 agents。在 tmag 可能新建的 worktree 中，相对路径项视为含有该程序。目录为 `--dir`，默认为该 pane 的目录；`--worktree BRANCH` 使用仓库在 `@tmag-worktrees`（默认为主 worktree 下的 `.worktrees`）下对应该分支的 worktree：git 已列出且位于该分支的那个，或由 tmag 新建（新分支从该目录的 `HEAD` 创建）。tmag 从不删除 worktree，也拒绝已存在但不是该分支 worktree 的路径。`--name NAME` 为 window 命名，否则 tmux 以 agent 命名：最多 32 个字母、数字、`-` 和 `_`，以字母或数字开头，且不能只由 session id 所用的 `0-9`、`a-f` 和 `-` 组成。该 session 中已有 window 使用的名称会被拒绝，不打开 window；tmux 在打开 window 的同时做出判断，因此两个同时进行的 start 不会都拿到同一个名称。start 之前就被占用的名称不会新建 worktree；在新建 worktree 期间被其他 window 占用的名称同样会被拒绝，错误信息会给出保留下来的 worktree。
 
-它会等到 pane 显示出 agent 的 session，记录 `Start` 事件（谁启动、哪个 pane、哪个目录、哪个模板）；若此前没有 agent 对该 session 的 start 记下过自己，还会把发起这次 start、且 tmag 能证明其 session 的 agent session 记为它的 `started_by`，并记录 `StartedBy` 事件：以最先拿到该 session 锁的那次 start 为准；人、owner client 或无法证明身份的 agent 发起的 start 不记录，这个位置继续保留；之后像 `send` 一样交出 prompt，包括 `--wait` 或 `--reply`、第一行、义务和各道门。Codex 从第一个 prompt 起才显示 session：tmag 先给它一个固定的 prompt，待那个 turn 结束后再交出任务。prompt 及其发送者在打开 window 之前就会检查。在 `--timeout`（默认两分钟）内未显示 session 的 pane（例如停在 trust 对话框或登录上）会保持打开。`tmag start` 以 `4` 退出，JSON 错误文档的 `pane` 字段给出 tmux server 和 pane ID。客户端可以读取该 pane 的屏幕，再用 `keys` 回应对话框。立即退出的 agent 会带走它的 window，start 会说明其 window 在显示 session 之前已关闭。tmag 只根据 tmux server 自己列出的 panes 判断 window 已关闭：该 server 未列出其 panes 时（例如响应太慢），start 会继续等待，并以超时结束，同时给出其 pane。开启 tmux 的 `remain-on-exit` 时，pane 会以 dead 状态保留，start 一看到 pane 变为 dead 就如此说明，并附上 tmux 给出的退出状态；该 pane 保留 agent 打印的内容，供用户查看。agent 已启动、但 prompt 随后失败的 start，会在错误中（`--json` 时在 `started` 中）给出该 session；此时应对它运行 `tmag send`，不要再次 `tmag start`。
+它会等到 pane 显示出 agent 的 session，记录 `Start` 事件（谁启动、哪个 pane、哪个目录、哪个模板）；若此前没有 agent 对该 session 的 start 记下过自己，还会把发起这次 start、且 tmag 能证明其 session 的 agent session 记为它的 `started_by`，并记录 `StartedBy` 事件：以最先拿到该 session 锁的那次 start 为准；人、owner client 或无法证明身份的 agent 发起的 start 不记录，这个位置继续保留；之后像 `send` 一样交出 prompt，包括 `--wait` 或 `--reply`、第一行、义务和各道门。Codex 和 Antigravity CLI 从第一个 prompt 起才显示 session：tmag 随它们的命令先给一个固定的 prompt，待那个 turn 结束后再交出任务。prompt 及其发送者在打开 window 之前就会检查。在 `--timeout`（默认两分钟）内未显示 session 的 pane（例如停在 trust 对话框或登录上）会保持打开。`tmag start` 以 `4` 退出，JSON 错误文档的 `pane` 字段给出 tmux server 和 pane ID。客户端可以读取该 pane 的屏幕，再用 `keys` 回应对话框。立即退出的 agent 会带走它的 window，start 会说明其 window 在显示 session 之前已关闭。tmag 只根据 tmux server 自己列出的 panes 判断 window 已关闭：该 server 未列出其 panes 时（例如响应太慢），start 会继续等待，并以超时结束，同时给出其 pane。开启 tmux 的 `remain-on-exit` 时，pane 会以 dead 状态保留，start 一看到 pane 变为 dead 就如此说明，并附上 tmux 给出的退出状态；该 pane 保留 agent 打印的内容，供用户查看。agent 已启动、但 prompt 随后失败的 start，会在错误中（`--json` 时在 `started` 中）给出该 session；此时应对它运行 `tmag send`，不要再次 `tmag start`。
 
-带 `--resume` 时，tmag 改为打开 agent 自己的会话选择器，列出它在该目录运行过的 sessions（`claude --resume`、`codex resume`、`pi --resume`、`omp --resume`，接在模板的选项之后），window 一打开即返回，打印其 pane 和目录；`--json` 时输出 `{"pane", "dir", "seq", "resume": true}`，其中 `seq` 是 window 打开前日志的序号，不含 session。用户在那里（或用 `tmag read --lines --json` 与 `tmag keys`）选择一个 session，它会像在 pane 中启动的 agent 一样显示出来：Claude Code、Pi 和 oh-my-pi 选中即显示，Codex 从选中后的第一个 prompt 起显示。不记录 `Start` 事件。resume 不接受 prompt，也不接受 `--worktree`；只有用户能操作选择器，agent 的 resume 会以 `agent` 被拒绝。
+带 `--resume` 时，tmag 改为打开 agent 自己的会话选择器，列出它在该目录运行过的 sessions（`claude --resume`、`codex resume`、`pi --resume`、`omp --resume`，接在模板的选项之后），window 一打开即返回，打印其 pane 和目录；`--json` 时输出 `{"pane", "dir", "seq", "resume": true}`，其中 `seq` 是 window 打开前日志的序号，不含 session。用户在那里（或用 `tmag read --lines --json` 与 `tmag keys`）选择一个 session，它会像在 pane 中启动的 agent 一样显示出来：Claude Code、Pi 和 oh-my-pi 选中即显示，Codex 从选中后的第一个 prompt 起显示。不记录 `Start` 事件。resume 不接受 prompt，也不接受 `--worktree`；只有用户能操作选择器，agent 的 resume 会以 `agent` 被拒绝。Antigravity CLI 没有选择器，因此它的 resume 会作为用法错误被拒绝。
 
 ## 替用户输入
 
@@ -225,8 +228,8 @@ Pi 和 oh-my-pi 只能在 agent 内回应：Pi 的对话框属于打开它的 ex
 
 ## 中断
 
-`tmag interrupt` 中断 session 正在运行的 turn，或拒绝其正在等待的请求，从而结束该 turn。对 Claude Code 和 oh-my-pi，它通过 pane 按一次 Escape，仅在 main agent 为 working 或 blocked 且其 pane 的 agent 占有终端时执行；idle session 以 `idle` 拒绝。对于 extension 正在提供 inbox 的 Pi，tmag 改为向已证明的 inbox 发送 interrupt 请求；extension 会检查当前 session，idle 时以 `idle` 拒绝，并对运行中的 turn 调用 `ctx.abort()`，包括存在 dialog layer 的情况。若无法证明 inbox，Pi 回退到在 pane 中按 Escape。
+`tmag interrupt` 中断 session 正在运行的 turn，或拒绝其正在等待的请求，从而结束该 turn。对 Claude Code、oh-my-pi 和 Antigravity CLI，它通过 pane 按一次 Escape，仅在 main agent 为 working 或 blocked 且其 pane 的 agent 占有终端时执行；idle session 以 `idle` 拒绝。对于 extension 正在提供 inbox 的 Pi，tmag 改为向已证明的 inbox 发送 interrupt 请求；extension 会检查当前 session，idle 时以 `idle` 拒绝，并对运行中的 turn 调用 `ctx.abort()`，包括存在 dialog layer 的情况。若无法证明 inbox，Pi 回退到在 pane 中按 Escape。
 
-这些 agents 在空输入框中连按两次 Escape 都会打开菜单，因此一次中断后，直到 agent 再次上报或经过 90 秒，都会拒绝再次中断。Codex 随后上报 `Interrupt`，Pi 和 oh-my-pi 上报被中止 turn 的结束，session 变为 idle。处于 blocked 的 Pi 或 oh-my-pi 收到 Escape 时会拒绝其对话框，并由 agent 自行决定 turn 是否继续，随后上报其结果。Claude Code 不上报，连 idle 通知也没有，因此 tmag 记录已投递的结果：`Halt` event 将 session 标记为 idle，请求标记为已拒绝。
+Claude Code、Pi 和 oh-my-pi 在空输入框中连按两次 Escape 都会打开菜单，因此一次中断后，直到 agent 再次上报或经过 90 秒，都会拒绝再次中断。Codex 随后上报 `Interrupt`，Pi 和 oh-my-pi 上报被中止 turn 的结束，session 变为 idle。处于 blocked 的 Pi 或 oh-my-pi 收到 Escape 时会拒绝其对话框，并由 agent 自行决定 turn 是否继续，随后上报其结果。Claude Code 不上报，连 idle 通知也没有，Antigravity CLI 则不触发任何 hook，因此 tmag 记录已投递的结果：`Halt` event 将 session 标记为 idle，请求标记为已拒绝。
 
 <!-- Translation source: CLI-Reference.md @ a3eeaff2b286f73cff11162ba104428445737eb2 -->

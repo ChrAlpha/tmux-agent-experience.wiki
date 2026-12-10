@@ -21,7 +21,7 @@
 | `@tmag-notify` | 未设置 | 离开终端时接收提醒的命令，见[通知](Notifications-zh-CN)。 |
 | `@tmag-answer` | `on` | 谁可以在 agent 自身对话框之外通过 `tmag answer` 回应 permission prompts 和问题：`on` 仅允许用户；`agents` 也允许 agents；`off` 全部关闭。 |
 | `@tmag-peers` | `on` | `prefix + M-a` 是否为 agents 安装协作用的 `tmag-peers` skill；`off` 会将其移除。 |
-| `@tmag-start-NAME` | 未设置 | `tmag start NAME` 运行的命令，须以 `claude`、`codex`、`pi` 或 `omp` 开头（见[启动](CLI-Reference-zh-CN#启动)）。 |
+| `@tmag-start-NAME` | 未设置 | `tmag start NAME` 运行的命令，须以 `claude`、`codex`、`pi`、`omp` 或 `agy` 开头（见[启动](CLI-Reference-zh-CN#启动)）。 |
 | `@tmag-worktrees` | `.worktrees` | `tmag start --worktree` 查找和新建 worktree 的位置，除非为绝对路径，否则位于仓库的主 worktree 下。 |
 | `@tmag-peer-depth` | `3` | agents 可以把被要求的工作继续转交多少次：欠着回答的 agent 再发起的 ask 深一层（见 [Asks and answers](Agent-Collaboration-zh-CN#asks-and-answers)）；`off` 为不设上限。 |
 | `@tmag-release-url` | GitHub releases | Binary 下载地址，可用于镜像。 |

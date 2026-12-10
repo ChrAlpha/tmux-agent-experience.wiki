@@ -57,3 +57,17 @@ showing its thread. tmag changes neither.
 - Pi names its process `pi` in every mode. Run by another program in a pane,
   an editor's say, it reports its mode and runs as a service, but the pane is
   still listed as a `pi` pane that shows no session.
+- Antigravity CLI's hooks are read as its 1.5.25 release sends them, which
+  other releases may change. Its plugins are copies of the tmux plugin's
+  `plugins/agy`: with a `tmag` installed another way, `tmag setup` cannot
+  connect it, and after the plugin updates `prefix + M-a` copies them again.
+- Antigravity CLI starts a conversation's hooks with its first prompt: until
+  then the pane shows `unknown`, as a Codex pane does.
+- Antigravity CLI reports neither a permission prompt nor a turn the person
+  interrupts or a request they deny in its pane: a session waiting on a
+  prompt shows `working`, and one stopped in its pane shows `working` until
+  its next turn. One interrupted with `tmag interrupt` is idle at once. Its
+  `notifications` setting rings the terminal bell on approvals, which tmux
+  flags on the window.
+- A conversation Antigravity CLI leaves with `/new`, or for another it
+  resumes, stays listed, idle and in no pane, until agy exits.

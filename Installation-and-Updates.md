@@ -6,7 +6,7 @@
 
 tmux 3.2 or newer on Linux or macOS (amd64 or arm64),
 [TPM](https://github.com/tmux-plugins/tpm), `curl`, and any of Claude Code,
-Codex, Pi or oh-my-pi.
+Codex, Pi, oh-my-pi or Antigravity CLI.
 
 ## Install
 
@@ -49,11 +49,14 @@ the same procedure, readable by people. Use the same prompt to update.
    Pi and oh-my-pi have no hooks: their `tmag` is an extension that reports
    instead. They install both as packages from the plugin's own directory
    (`pi install`, `omp plugin install`), so the packages always match the
-   binary and update with the plugin.
+   binary and update with the plugin. Antigravity CLI copies both from the
+   same directory (`agy plugin install`), and `prefix + M-a` copies them
+   again once the plugin updates.
 
 3. Start new agent sessions in tmux panes. In Codex, approve tmag's hooks with
    `/hooks`, and run `/title` once to turn on `thread-id` (see
-   [Sessions and panes](CLI-Reference#sessions-and-panes)).
+   [Sessions and panes](CLI-Reference#sessions-and-panes)). Codex and
+   Antigravity CLI panes attach after the first prompt.
 
 Without TPM, clone the repository and run its entry point from tmux.conf:
 
@@ -71,8 +74,8 @@ run-shell ~/.tmux/plugins/tmux-agent-experience/tmag.tmux
 load. Then `prefix + M-a` brings the agent plugins to the same version. Codex
 holds an approval of hooks to the plugin version it was given for, so after
 each update it asks again: approve tmag's hooks with `/hooks` in a new Codex
-session. Pi's and oh-my-pi's packages update with the plugin; new sessions
-load them.
+session. Pi's and oh-my-pi's packages update with the plugin, and
+`prefix + M-a` copies Antigravity CLI's again; new sessions load them.
 
 ## Uninstall
 
