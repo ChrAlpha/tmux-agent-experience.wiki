@@ -30,4 +30,4 @@ doctor 还会指出会悄悄抵消 tmag 显示效果的 tmux 选项，并给出�
 - Antigravity CLI 既不上报 permission prompt，也不上报用户在其 pane 中中断的 turn 或拒绝的 request：等待 prompt 的 session 显示 `working`，在 pane 中被停止的 session 直到下一个 turn 前都显示 `working`。通过 `tmag interrupt` 中断的 session 会立即变为 idle。它的 `notifications` 设置会在需要批准时响终端铃声，tmux 会在窗口上标记。
 - Antigravity CLI 用 `/new` 离开的 conversation，或因 resume 另一个而离开的 conversation，会一直列出为 idle 且不在任何 pane 中，直到 agy 退出。
 
-<!-- Translation source: Troubleshooting.md @ b5dde28dd95ba301f8090a52e33c26d9ead2c65a -->
+<!-- Translation source: Troubleshooting.md @ bbc4dee6c9c6e30e5ab69befc4e82d1ff707f5a8 -->
