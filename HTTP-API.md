@@ -25,9 +25,7 @@ included. A device paired that way is paired by the credential that made the
 invitation, as `paired_by` says and `tmag auth list` shows, and lives no
 longer than it: revoking a credential revokes those it paired and those they
 paired, and its open invitation, so a stolen token pairs nothing that outlives
-its revocation. `tmag auth revoke` says what went with it. A store that
-records who paired whom is one an older tmag refuses to read rather than drop
-that record.
+its revocation. `tmag auth revoke` says what went with it.
 
 Credentials persist in `$XDG_STATE_HOME/tmag/auth/` (default
 `~/.local/state/tmag/auth/`), independently of session realms. `TMAG_AUTH_DIR`
@@ -55,10 +53,10 @@ that still shows the `screen` a `GET /v2/read` with `lines` gave (see
 /v2/changes` reads what an agent's directory changed, with `base` since it
 left that branch (see [Changes](CLI-Reference#changes)). Every control result
 reports `via`, the channel that carried it. Owner callers have no agent identity, so
-an owner's prompt carries no sender line. `GET /v2/info` lists the supported
-operation names, and says in `notify` whether serve's tmux server tells the
-owner of alerts away from the terminal: its `@tmag-notify` is set and its
-`@tmag-alert` names an alert (see [Notifications](Notifications)); when
+an owner's prompt carries no sender line. `GET /v2/info` says in `notify`
+whether serve's tmux server tells the owner of alerts away from the
+terminal: its `@tmag-notify` is set and its `@tmag-alert` names an alert
+(see [Notifications](Notifications)); when
 serve cannot read those options, `notify` is absent rather than false. It
 never returns the command, which may hold a secret such as a topic.
 

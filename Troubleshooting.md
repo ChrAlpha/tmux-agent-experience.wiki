@@ -10,14 +10,14 @@ plugin approval and pane attachment problems.
 
 New `hook.log` entries contain timestamp, source and a fixed failure category,
 never command output or hook input. A serialized append/rotation keeps the log at
-256 KiB; older raw entries survive only until rotation and doctor redacts them.
+256 KiB; older raw entries survive only until rotation, and doctor skips them.
 `tmag doctor` uses one two-second diagnostic budget, bounded host output and
 owned helper cleanup. It reports the first current metadata fault and location,
 last hook contact from at most 32 directory entries, the fixed categories in
 `hook.log` over the last 24 hours, and existing event-log validation. Incomplete
 probes remain unknown. `timeout` and `slow` entries make the hooks check warn;
-other categories, including `failed`, `canceled`, `records_unavailable`,
-`limited` and legacy lines, are counted without failing it, because historical
+other categories, `failed`, `canceled`, `records_unavailable` and
+`limited`, are counted without failing it, because historical
 failures alone do not establish current failure. Log validation keeps its
 existing recovery behavior; doctor does not certify a forensic history.
 It also names the tmux options that silently undo what tmag shows, with the

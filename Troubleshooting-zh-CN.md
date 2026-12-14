@@ -6,11 +6,11 @@
 
 ## 诊断
 
-新的 `hook.log` 记录仅包含时间戳、来源和固定的失败类别，不含命令输出或 hook 输入。日志通过串行化追加和轮转控制在 256 KiB；旧的原始记录最多保留到下次轮转，doctor 展示时会脱敏。
+新的 `hook.log` 记录仅包含时间戳、来源和固定的失败类别，不含命令输出或 hook 输入。日志通过串行化追加和轮转控制在 256 KiB；旧的原始记录最多保留到下次轮转，doctor 会跳过它们。
 
 `tmag doctor` 共用一个两秒的诊断预算，限制宿主命令输出，并清理自己启动的辅助进程。它报告当前第一个元数据故障及位置、从最多 32 个目录条目中读取的最近 hook 联系时间、`hook.log` 最近 24 小时内按固定类别统计的计数，以及现有 event log 验证结果。
 
-未完成的探测保持 unknown。`timeout` 和 `slow` 会让 hooks 检查显示 warn；`failed`、`canceled`、`records_unavailable`、`limited` 和旧格式行等其他类别只计入统计，不会让检查失败，因为历史失败本身不能证明当前仍有故障。`slow` 单独出现也只是警告。日志验证沿用既有恢复行为，doctor 不提供历史取证完整性保证。
+未完成的探测保持 unknown。`timeout` 和 `slow` 会让 hooks 检查显示 warn；`failed`、`canceled`、`records_unavailable` 和 `limited` 等其他类别只计入统计，不会让检查失败，因为历史失败本身不能证明当前仍有故障。`slow` 单独出现也只是警告。日志验证沿用既有恢复行为，doctor 不提供历史取证完整性保证。
 
 doctor 还会指出会悄悄抵消 tmag 显示效果的 tmux 选项，并给出恢复它的配置行：`monitor-bell off` 会让提醒无法标记 window，`allow-set-title off`（tmux 3.5 及以上）会让 Codex pane 无法显示其 thread。tmag 不会修改这两个选项。
 

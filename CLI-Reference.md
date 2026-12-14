@@ -130,7 +130,7 @@ in a pane the record does not list takes the full proof path.
 
 Hooks reconcile only on session start, end and switch (including Pi's and
 oh-my-pi's event names); tool hooks do not. Read paths still reconcile: `prune`,
-`status`, `jump`, the picker and the control gates make a full pass, while
+`jump`, the picker and the control gates make a full pass, while
 `list` and `watch` snapshots only apply a native idle transition. A pane
 retained by `remain-on-exit` after its agent exits, or one whose command
 changed, is not live and is neither shown nor counted.

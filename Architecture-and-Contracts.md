@@ -220,7 +220,7 @@ whose agent is a client in a pane the record does not list, or in one it
 could not write, takes the full proof path.
 
 Hooks reconcile only on session start, end and switch, including Pi's and
-oh-my-pi's event names. Read paths still reconcile: `prune`, `status`, `jump`, the picker
+oh-my-pi's event names. Read paths still reconcile: `prune`, `jump`, the picker
 and the control gates make a full pass; `list` and `watch` snapshots apply only
 a native Claude idle transition. A full pass re-reads the process table after
 the panes it judges, so a newer attachment is never detached on older evidence.

@@ -71,7 +71,7 @@ Bell、`prefix + A` 和 pane 边框只作用于已关联 panes；通过 pane 投
 
 Session record 列出关联到它的 panes（最多八个），以及每个关联所对应的 client process。之后的 hook 对每个 pane 通过一次受 guard 保护的 tmux 调用来更新，无需列出 panes 或 process table：仅当 pane 仍持有该关联、仍运行关联时的程序时才写入，Codex pane 还要求其 title 仍显示该 session。tmux 表明已不再持有该关联的 pane 会移出列表，完整扫描会把它确认的关联重新列入。来自 record 未列出的 pane 中 client 的 hook 走完整证明路径。
 
-Hooks 只在 session 开始、结束和切换时 reconcile（包括 Pi 和 oh-my-pi 的事件名）；tool hooks 不执行 reconcile。读取路径仍会 reconcile：`prune`、`status`、`jump`、picker 和控制 gate 会完整执行；`list` 与 `watch` 的 snapshot 只应用 native idle 转换。Agent 退出后由 `remain-on-exit` 保留的 pane，或命令已变化的 pane，不算 live，既不显示也不计数。
+Hooks 只在 session 开始、结束和切换时 reconcile（包括 Pi 和 oh-my-pi 的事件名）；tool hooks 不执行 reconcile。读取路径仍会 reconcile：`prune`、`jump`、picker 和控制 gate 会完整执行；`list` 与 `watch` 的 snapshot 只应用 native idle 转换。Agent 退出后由 `remain-on-exit` 保留的 pane，或命令已变化的 pane，不算 live，既不显示也不计数。
 
 对于共享 daemon 中的 Codex，需启用一次 `thread-id` title item：在 Codex 中运行 `/title`，选择 `thread-id`，Codex 自己会保存配置。此前 sessions 仍会列出状态，但 Codex panes 显示 `unknown`。手动编辑时，等效配置为：
 

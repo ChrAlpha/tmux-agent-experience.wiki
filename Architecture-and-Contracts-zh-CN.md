@@ -120,7 +120,7 @@ tmag 无法读取的 session record 不会出现在视图和 reconciliation 中�
 
 Pane 只有在具备证据时才显示 session：process ancestry，或 Codex 的 `thread-id` title item。Session record 列出关联到它的每个 pane（无论在哪个 server 上），以及每个关联所对应的 client process：Attach 先把 pane 列入 record，再写入该 pane 的 options；完整扫描会把它确认的每个关联重新列入；只有当 tmux 表明 pane 已不再持有该关联时（被 Detach 清除、已关闭、随其 server 消失，或已关联到另一个 session），pane 才会移出列表。一个 record 最多列出八个 pane；显示同一 session 的第九个 pane 保持未关联。Hook 更新列出的 panes，每个 pane 一次受 guard 保护的 tmux 调用，无需列出 panes 或 process table；panes 显示的内容没有变化时，不发起任何 tmux 调用。Guard 在 tmux 内检查该 pane 仍持有这一关联、仍运行关联时的程序；Codex pane 会先读取其 title，仅当 title 仍显示该 session 时才写入。Hook 无法写入的 pane 保留在列表中，等待下一次完整扫描；hook 的 agent 是某个 pane 中的 client 而 record 未列出该 pane，或 hook 无法写入该 pane 时，hook 走完整证明路径。
 
-Hooks 只在 session 开始、结束和切换时 reconcile，包括 Pi 和 oh-my-pi 的事件名。读取路径仍会 reconcile：`prune`、`status`、`jump`、picker 和控制 gate 会完整执行；`list` 与 `watch` 的 snapshot 只应用 native Claude idle 转换。完整执行时会先列出 panes，再重新读取 process table，因此不会用较旧的证据 detach 较新的关联。
+Hooks 只在 session 开始、结束和切换时 reconcile，包括 Pi 和 oh-my-pi 的事件名。读取路径仍会 reconcile：`prune`、`jump`、picker 和控制 gate 会完整执行；`list` 与 `watch` 的 snapshot 只应用 native Claude idle 转换。完整执行时会先列出 panes，再重新读取 process table，因此不会用较旧的证据 detach 较新的关联。
 
 Pane options 的 live 条件要求 pane 当前命令等于 `@tmag_cmd`，且 pane 未死亡（`pane_dead` 为 false）。Agent 退出后由 `remain-on-exit` 保留的 pane，或命令已变化的 pane，不显示任何内容，也不会计入 `#{tmag_status}`。
 
