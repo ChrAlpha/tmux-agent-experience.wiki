@@ -190,8 +190,10 @@ the message with which Claude Code's model ended the turn, Codex's
 Pi or oh-my-pi session file, or the response that ended an Antigravity CLI
 turn without calling a tool. A Claude Code turn that ended on an API error,
 a usage limit or an interrupt has none, nor does an Antigravity CLI turn
-that was interrupted or failed. tmag keeps nothing of it. It reads only an idle session (`busy`
-otherwise), and only the turn the session's hooks reported, waiting a few
+that was interrupted or failed. tmag keeps nothing of it. It reads a
+session once its main agent ended its last turn, whatever background work,
+such as a subagent, runs on (`busy` otherwise), and only the turn the
+session's hooks reported, waiting a few
 seconds for the agent to write that turn's end; a turn that ended without a
 reply, or a transcript that does not catch up, is the error `no_reply`. It
 needs no pane, so it reads sessions in the Codex daemon and Claude Code's
@@ -200,19 +202,27 @@ background sessions too. `--json` adds the session and the `turn`. Without
 
 `tmag read ID --turns N` prints a session's last turns, 1 to 20, oldest
 first, in any state: each turn's prompts, the one that started it and those
-that arrived while it ran, each quoted, then its reply. A turn's reply is the
-one `--last` reads once the turn ends; while it runs, a Pi or oh-my-pi
-turn's is what the session file holds so far, and Claude Code, Codex and
-Antigravity CLI write it only with the turn's final message. A prompt the
+that arrived while it ran, each quoted, then its reply. `--before ID` pages
+back: it prints the N turns before the turn of that id instead, and an id of
+no turn the transcript holds is `not_found`. A turn's reply is the one
+`--last` reads once the turn ends, and empty while it runs and when it ended
+without one. A prompt the
 transcript says someone other than the person sent is marked with its
 sender, such as
 `(peer)` for another session's message or `(task)` for a background task's
-notice. Each text is cut at 16 KiB, and of a turn's prompts the first and
-the last nine are kept. tmag keeps nothing of it. `--json` gives the
-session and `turns`, each with its `id`, its `prompts` (`text`, and `from`
-when marked), its `reply`, and `cut: true` when tmag cut that reply at 16
-KiB: an ellipsis at its end does not say so, and `--last` reads the reply
-whole, with its `turn`.
+notice. Each prompt and reply is cut at 16 KiB, and of a turn's prompts the
+first and the last nine are kept. tmag keeps nothing of it. `--json` gives
+the session, `turns` and `earlier`, true when the transcript holds a turn
+before the first of them. Each turn has its `id`, its `prompts` (`text`,
+and `from` when marked), its `reply`, `cut: true` when tmag cut that reply
+at 16 KiB (an ellipsis at its end does not say so, and `--last` reads the
+reply whole, with its `turn`), where the transcript gives times `since` and
+`until`, when its first line and its last as far as written were written,
+and `updates`, what the agent wrote on its way other than its reply, oldest
+first, each its `text` and, where the transcript gives it, `at`. Claude
+Code's updates include the model's narration, which Claude Code shows as it
+shows text. Of a turn's updates the last 20 are kept, each cut at 2 KiB, and
+`earlier_updates` counts those left out.
 
 ## Sending
 

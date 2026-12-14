@@ -71,8 +71,14 @@ rest of the operation's two minutes. A start of an agent or template whose
 program serve's `PATH` lacks, a relative entry of it looked up from `dir`,
 is refused with 400 before a window opens. `GET /v2/read` with `lines`
 carries the agent's `title` as `inspect` gives it, read with the screen and
-no part of `screen`; with `turns`, a turn whose reply tmag cut at 16 KiB
-says `cut: true`, and `last=1` gives the reply whole, with its `turn`. A
+no part of `screen`; with `turns`, it gives each turn's times, `since` and
+`until`, and its `updates`, says in `earlier` whether the transcript holds
+a turn before the first, and pages back with `before`, a turn's id, to the
+turns before that one, as `read --turns --json` does (see
+[Reading a reply and turns](CLI-Reference#reading-a-reply-and-turns)); a
+turn whose reply tmag cut at 16 KiB says `cut: true`, and `last=1` gives
+the reply whole, with its `turn`, once the main agent ended that turn,
+whatever background work runs on. A
 command's failure says in its code what a client can tell apart,
 `no_repository` for changes in a directory outside git among them. A target
 that names a pane is `not_found` only once its tmux server listed its panes
