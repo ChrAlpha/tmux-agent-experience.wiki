@@ -26,6 +26,6 @@ Credentials 持久化在 `$XDG_STATE_HOME/tmag/auth/`，默认 `~/.local/state/t
 
 远程部署需自行提供加密 tunnel 或 reverse proxy，并用 `--host` 配置公开 host。每个数据请求仍需 owner credential，代理的身份 headers 不能替代它。独立 web clients 需使用明确允许的 origins。终止 TLS 的 reverse proxy 还需将公开的 HTTPS origin 加入允许列表，因为 loopback listener 本身使用 HTTP。Hosts 和 origins 按浏览器的写法比较：小写，IP 地址取最短形式；host 保留其 Host header 携带的端口，origin 则去掉 scheme 的默认端口和末尾斜杠。国际化域名请写成 `xn--` 形式。serve 因 host 或 origin 拒绝请求时，会在其 window 中列出该值一次，并给出若它属于你、可放行它的 flag。
 
-Tunnel 账户、部署、UI assets 和多机器聚合由外部客户端负责。仓库中的 `packages/client` 提供一个与 `tmag serve` 并排部署、供手机使用的网页，使用公开协议，并以 `client/v*` tag 独立发布。
+Tunnel 账户、部署、UI assets 和多机器聚合由外部客户端负责。仓库中的 `packages/client` 提供一个与 `tmag serve` 并排部署、供手机和电脑窗口使用的网页，使用公开协议，并以 `client/v*` tag 独立发布。
 
 <!-- Translation source: HTTP-API.md @ a3eeaff2b286f73cff11162ba104428445737eb2 -->

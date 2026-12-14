@@ -102,5 +102,5 @@ request for its host or origin, its window names the value once, with the flag
 that would admit it if it is yours.
 Tunnel accounts, deployment, UI assets and multi-machine aggregation belong to
 external clients. The repository's `packages/client` holds a web page for a
-phone, served beside `tmag serve`; it consumes public contracts and releases
-separately, on `client/v*` tags.
+phone and a computer's window, served beside `tmag serve`; it consumes public
+contracts and releases separately, on `client/v*` tags.
